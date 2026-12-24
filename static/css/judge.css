@@ -1,0 +1,12 @@
+/* Move symbols: board badge, control bar */
+.analyse__board { position: relative; }
+#ld-badges { position: absolute; pointer-events: none; z-index: 6; container-type: size; }
+#ld-badges .ld-badge { position: absolute; aspect-ratio: 1; transform: translate(-75%, -25%); border-radius: 50%; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.55); border: .15cqw solid rgba(255,255,255,.85); line-height: 1; font-family: "Noto Sans", sans-serif; }
+/* colour the moves in the move list by their symbol (glyph titles) */
+.tview2 glyph[title="Brilliant move"], .tview2 move:has(> glyph[title="Brilliant move"]) { color: #1baca6; }
+.tview2 glyph[title="Good move"], .tview2 move:has(> glyph[title="Good move"]) { color: #5aa13a; }
+.tview2 glyph[title="Dubious move"], .tview2 move:has(> glyph[title="Dubious move"]) { color: #3a9bd6; }
+.tview2 glyph[title="Mistake"], .tview2 move:has(> glyph[title="Mistake"]) { color: #e69d00; }
+.tview2 glyph[title="Blunder"], .tview2 move:has(> glyph[title="Blunder"]) { color: #df5353; }
+
+.tview2 glyph[title="Interesting move"], .tview2 move:has(> glyph[title="Interesting move"]) { color: #9b59b6; }

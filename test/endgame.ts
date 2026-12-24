@@ -1,0 +1,23 @@
+import { agree, enough, searchPlan, isEndgame, Step, WIN_BUDGET } from '../core/endgame';
+let failed = 0;
+const eq = (name: string, a: any, b: any) => { if (JSON.stringify(a) !== JSON.stringify(b)) { failed++; console.error('FAIL', name, JSON.stringify(a), 'expected', JSON.stringify(b)); } };
+const fen = (w: number, b: number) => 'W:W' + Array.from({ length: w }, (_, i) => i + 31).join() + ':B' + Array.from({ length: b }, (_, i) => i + 1).join() + ':H0:F1';
+const plan = (w: number, b: number, base = 16, spent = 0) => { const p = searchPlan(fen(w, b), base, spent); return [p.depth, p.ms / 1000, p.untilWin]; };
+eq('7 pieces: as the rest', [plan(7, 7), plan(3, 7)], [[16, 90, false], [16, 90, false]]);
+eq('6 and 5: deeper', [plan(6, 6), plan(5, 2), plan(6, 6, 20)], [[24, 10, false], [24, 10, false], [26, 10, false]]);
+eq('4 or fewer: until a win', [plan(4, 4), plan(1, 3), plan(4, 4, 16, WIN_BUDGET)], [[60, 20, true], [60, 20, true], [24, 5, true]]);
+const done = (n: number, depth: number, ...wins: number[]) => enough(searchPlan(fen(n, n), 16), { depth, pvs: wins.map(w => ({ win: w || undefined, depth })) });
+eq('when a search is over', [done(4, 10, 5, 7), done(4, 10, 5), done(4, 10, 5, 0), done(4, 24, 5, 0), done(4, 40, 0, 0), done(6, 10, 5, 7), done(6, 24, 0, 0), done(7, 10, 5, 7), done(7, 16, 0, 0)], [true, true, false, true, false, true, true, false, true]);
+eq('endgame', [isEndgame(fen(6, 6)), isEndgame(fen(7, 1))], [true, false]);
+// wins along a line; the move played in position i is called "m<i>"
+const ev = (...pvs: [string, number, boolean?][]) => ({ fen: '', depth: 20, pvs: pvs.map(([m, v, win]) => ({ moves: [m], ...(win ? { win: v } : { cp: v }) })) } as any);
+const run = (evs: any[]) => agree(evs.map((e, i) => ({ white: i % 2 === 0, ev: e }) as Step), (i, t) => t === 'm' + i, i => 'm' + i).map(e => (e ? e.pvs.map(p => p.moves[0] + ' ' + (p.win ? 'W' + p.win : p.cp)) : e));
+eq('a win found later holds before', run([ev(['m0', 90], ['a', 10]), ev(['m1', 95]), ev(['m2', 7, true])]), [['m0 W8', 'a 10'], ['m1 W7'], ['m2 W7']]);
+eq('also when the engine preferred another move', run([ev(['a', 90], ['b', 10]), ev(['x', 5, true])]), [['m0 W6', 'a 90'], ['x W5']]);
+eq('a move that loses is no longer the best one', run([ev(['m0', 20], ['a', 10]), ev(['x', -5, true])]), [['a 10', 'm0 W-5'], ['x W-5']]);
+eq('a fault stays a fault', run([ev(['a', 20], ['b', 10]), ev(['x', -5, true])]), [['a 20', 'b 10'], ['x W-5']]);
+eq('a win holds after the right move', run([ev(['m0', 8, true], ['a', 10]), ev(['m1', 120], ['c', 130]), ev(['q', 110])]), [['m0 W8', 'a 10'], ['m1 W7', 'c 130'], ['q W7']]);
+eq('a win is lost by another move', run([ev(['a', 8, true], ['m0', 10]), ev(['m1', 20])]), [['a W8', 'm0 10'], ['m1 20']]);
+eq('across a forced move', run([ev(['m0', 90]), null, ev(['m2', 7, true])]), [['m0 W8'], null, ['m2 W7']]);
+eq('not across a gap', run([ev(['m0', 90]), undefined, ev(['m2', 7, true])]), [['m0 90'], null, ['m2 W7']]);
+if (failed) process.exit(1); console.log('endgame ok');

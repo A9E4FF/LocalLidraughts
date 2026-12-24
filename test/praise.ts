@@ -1,0 +1,30 @@
+// "!" and "!!": positions from real games on lidraughts.org, with the move that was played.
+import { looks, praise, LONG_COMBINATION } from '../core/judge';
+import { explain, invested, lengthOf } from '../core/report';
+import { Position, VARIANTS, VariantKey } from '../core/rules';
+let failed = 0;
+const eq = (name: string, a: any, b: any) => { if (JSON.stringify(a) !== JSON.stringify(b)) { failed++; console.error('FAIL', name, JSON.stringify(a), 'expected', JSON.stringify(b)); } };
+const is = (name: string, v: VariantKey, fen: string, san: string, want: string | undefined) => { const p = Position.fromFen(VARIANTS[v], fen); eq(name, praise(p, p.findSan(san)!, LONG_COMBINATION), want); return p; };
+const sac = is('sacrifice', 'standard', 'W:W27,32,33,34,37,38,39,40,41,42,44,45,47,48,49:B3,4,6,7,8,9,10,11,12,14,16,18,23,24,25,26', '37-31', 'brilliant');
+is('quiet sacrifice', 'standard', 'B:W14,26,31,33,36,38,39:B4,15,16,17,22,27,28', '15-20', 'brilliant');
+is('Brazilian shot', 'brazilian', 'W:W12,17,19,21,22,27,30:B1,3,7,10,13,14,20', '12-8', 'brilliant');
+is('Frisian sacrifice', 'frisian', 'B:W31,32,35,46,47:B1,4,6,17,29', '17-22', 'brilliant');
+is('hidden trap elsewhere', 'standard', 'W:W23,24,25,29,32,38,48:B9,14,15,16,17,21,22', '38-33', 'good');
+is('right way to capture', 'standard', 'B:W6,19,25,26,31,33,35,36,39,40,43:B1,8,9,13,15,18,22,23,27,28', '23x14', 'good');
+const two = is('two for one is seen by counting', 'brazilian', 'W:W20,21,22,26,31:B3,11,13,14,19', '22-17', undefined);
+eq('two for one', looks(two, two.findSan('22-17')!), 1);
+is('saving a piece is seen by counting', 'standard', 'W:W6,20,26,31,33,34,36:B1,18,19,22,25,27,32', '20-15', undefined);
+is('the bigger exchange', 'standard', 'W:W25,28,33,34,35,38,39,41,42,43,45,46,48:B2,4,6,8,9,10,11,12,13,14,17,19,26,27', '28-23', undefined);
+is('only legal move', 'standard', 'W:W46:B1', '46-41', undefined);
+eq('an even exchange invests nothing', invested(Position.fromFen(VARIANTS.standard, 'B:W32,38:B17,8'), ['17-21', '32-27', '21x32', '38x27']), 0);
+const p = Position.fromFen(VARIANTS.brazilian, 'W:W12,17,19,21,22,27,30:B1,3,7,10,13,14,20'), m = p.findSan('12-8')!;
+eq('sentence', explain({ before: p, after: p.play(m), san: '12-8', cls: 'good', loss: 0, chance: 85, best: ['1208', '0312', '1915', '1019', '171003', '0106', '0314'], reply: ['0312'] }).text, 'It gives up a piece, and it is the only good move.');
+// length of a combination, counted in the player's own moves
+eq('three moves', lengthOf(p, m, ['1208', '0312', '1915', '1019', '171003', '0106', '0314'], []), 3);
+eq('a short one is good, not brilliant', praise(p, m, 3), 'good');
+const long = Position.fromFen(VARIANTS.standard, 'B:W18,19,24,26,29,33,34,36,38,39,40,44,48,49:B2,3,4,5,8,9,10,13,15,17,22,25,27'), first = long.findSan('17-21')!;
+const line = ['17-21', '26x28', '13x22', '28x17', '15-20', '24x15', '25-30', '34x25', '27-31', '36x27', '8-13', '19x8', '3x45', '44-40', '45x23'];
+eq('seven moves', lengthOf(long, first, line, []), 7); eq('a long one is brilliant', praise(long, first, 7), 'brilliant');
+eq('the line after the move goes on where the first stops', lengthOf(long, first, line.slice(0, 2), line.slice(1)), 7);
+const ex = Position.fromFen(VARIANTS.standard, 'B:W32,38:B17,8'); eq('no combination', lengthOf(ex, ex.findSan('8-12')!, ['8-12', '32-27'], []), 1);
+if (failed) process.exit(1); console.log('praise ok');

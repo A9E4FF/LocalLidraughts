@@ -1,0 +1,13 @@
+{
+  "name": "lidraughts-desktop-source",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/run.mjs",
+    "build-brazilian": "esbuild explorer_build/build_br.js --bundle --platform=node --outfile=dist/build_br.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "ceval",
+  "version": "1.0.0",
+  "description": "lidraughts.org local computer analysis",
+  "main": "dist/src/main.js",
+  "types": "dist/src/main",
+  "keywords": [
+    "draughts",
+    "lidraughts",
+    "play",
+    "replay"
+  ],
+  "author": "Stefan Schermann (modified original by Thibault Duplessis)",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "compile": "node ../../node_modules/typescript/lib/tsc.js"
+  },
+  "devDependencies": {
+    "@types/jquery": "^2.0",
+    "@types/lidraughts": "1.0.0",
+    "@types/defer-promise": "1.0.0",
+    "typescript": "^3"
+  },
+  "dependencies": {
+    "draughts": "1.0.0",
+    "common": "1.0.0",
+    "snabbdom": "ornicar/snabbdom#0.7.1-lichess"
+  }
+}

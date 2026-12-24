@@ -1,0 +1,30 @@
+{
+  "name": "game",
+  "version": "1.0.0",
+  "description": "lidraughts.org game",
+  "main": "game.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/roepstoep/lidraughts"
+  },
+  "keywords": [
+    "draughts",
+    "lidraughts",
+    "play",
+    "replay"
+  ],
+  "author": "Stefan Schermann (modified original by Thibault Duplessis)",
+  "license": "AGPL-3.0",
+  "bugs": {
+    "url": "https://github.com/roepstoep/lidraughts/issues"
+  },
+  "homepage": "https://github.com/roepstoep/lidraughts",
+  "scripts": {
+    "compile": "node ../../node_modules/typescript/lib/tsc.js"
+  },
+  "devDependencies": {
+    "@types/lidraughts": "1.0.0",
+    "typescript": "^3"
+  },
+  "dependencies": {}
+}

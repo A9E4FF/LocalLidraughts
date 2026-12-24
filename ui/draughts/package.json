@@ -1,0 +1,21 @@
+{
+  "name": "draughts",
+  "version": "1.0.0",
+  "description": "lidraughts.org draughts utils",
+  "main": "dist/main.js",
+  "typings": "dist/main",
+  "keywords": [
+    "draughts",
+    "lidraughts"
+  ],
+  "author": "Stefan Schermann (modified original by Thibault Duplessis)",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "compile": "node ../../node_modules/typescript/lib/tsc.js"
+  },
+  "devDependencies": {
+    "@types/lidraughts": "1.0.0",
+    "typescript": "^3"
+  },
+  "dependencies": {}
+}
