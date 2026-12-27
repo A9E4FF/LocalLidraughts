@@ -10,4 +10,4 @@ people's programs and are not here.
 | `full-board` | Dameo NN, Altai NN, Turkish NN, Artamonov NN |
 
 Each folder has its own README. The network in `nets/` is the one inside the installed program. Training data is not
-kept in Git. The scripts in `pc/` are copies of the ones run on the Windows computer, with its paths.
+kept in Git.
