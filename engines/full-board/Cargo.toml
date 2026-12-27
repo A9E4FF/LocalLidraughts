@@ -1,0 +1,18 @@
+[package]
+name = "fullboard"
+version = "0.1.0"
+edition = "2024"
+description = "Engines for Dameo, Altai, Turkish and Artamonov's draughts on the design of Fryske, after shashki (github.com/grok-rs/draughts, MIT)"
+license = "MIT"
+
+# One game a program: Dameo, or another one with its feature.
+[features]
+altai = []
+turkish = []
+artamonov = []
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

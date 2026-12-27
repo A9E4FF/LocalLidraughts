@@ -90,6 +90,7 @@ export function bind(ctrl: AnalyseCtrl): void {
   }));
   kbd.bind('x', preventing(ctrl.toggleThreatMode));
   kbd.bind('r', preventing(() => { const r = (window as any).ldReport; if (r) r.toggle(); }));
+  kbd.bind('t', preventing(() => { const t = (window as any).ldTactics; if (t && t.possible()) t.toggle(); }));
   kbd.bind('e', preventing(function () {
       ctrl.toggleExplorer();
       ctrl.redraw();
@@ -110,7 +111,7 @@ export function bind(ctrl: AnalyseCtrl): void {
 const HELP: [string, string][] = [
   ['\u2190 / \u2192', 'Previous / next move'], ['\u2191 / \u2193', 'First / last move'], ['shift+\u2190 / shift+\u2192', 'Leave / enter a variation'],
   ['l', 'Engine on or off'], ['space', 'Engine on, then play its best move'], ['a', 'Best-move arrows'], ['x', 'Show the threat'], ['z', 'All computer analysis on or off'],
-  ['r', 'Game report'], ['e', 'Opening explorer'], ['f', 'Flip the board'], ['shift+c', 'Comments on or off'], ['shift+i', 'Inline notation'],
+  ['r', 'Game report'], ['e', 'Opening explorer'], ['t', 'Tactics finder (Frisian)'], ['f', 'Flip the board'], ['shift+c', 'Comments on or off'], ['shift+i', 'Inline notation'],
   ['ctrl+1 \u2026 ctrl+9', 'Set a bookmark'], ['1 \u2026 9', 'Go to the bookmark'], ['?', 'This help']
 ];
 const STUDY_HELP: [string, string][] = [['d', 'Comment on the move'], ['g', 'Add a symbol to the move']];

@@ -20,3 +20,11 @@
 .keyboard-help .ldkeys td { padding: 4px 14px 4px 0; text-align: left; } .keyboard-help kbd { font-family: inherit; font-weight: bold; }
 .retro-box .title { display: flex; justify-content: space-between; }
 .ldagain { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 6px; font-size: .9em; }
+/* Tactics finder (src/tactics.ts) */
+.fbt.ldtactics svg { height: 1.05em; width: .7em; fill: currentColor; vertical-align: middle; pointer-events: none; }
+.ldtacticsbox { flex: 0 0 auto; } .ldtacticsbox .title { display: flex; justify-content: space-between; } .ldtacticsbox .title label { margin-left: auto; margin-right: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; } .ldtacticsbox .title .close { cursor: pointer; font-size: 1.3em; padding: 0 5px; }
+.ldtacticsbox .body { padding: 6px 12px 8px; min-height: 4.4em; max-height: 15em; overflow-y: auto; } .ldtacticsbox p { margin: 2px 0 0; font-size: .92em; line-height: 1.35; }
+.ldtacticsbox .ldline { line-height: 1.6; } .ldtacticsbox .ldline { border-left: 3px solid transparent; padding-left: 6px; margin: 2px 0 0 -9px; } .ldtacticsbox .ldline.picked { border-color: #d59020; }
+.ldtacticsbox .ldline strong { display: inline-block; min-width: 3.4em; } .ldtacticsbox .ldsort { opacity: .7; }
+.ldtacticsbox .ldline > span { display: inline-block; margin-right: .5em; } .ldtacticsbox index { opacity: .6; margin-right: .25em; }
+.ldtacticsbox a { cursor: pointer; font-weight: bold; padding: 1px 3px; border-radius: 3px; } .ldtacticsbox a:hover, .ldtacticsbox a.active { background: hsla(209, 77%, 46%, .25); }

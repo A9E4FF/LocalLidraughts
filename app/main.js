@@ -12,8 +12,8 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   mainWindow = win;
   // the page restarts for a new board, another engine etc.; its engine processes must not live on
-  win.webContents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { killRaw(); engines.stopPlay(); } });
-  win.webContents.on('render-process-gone', () => { killRaw(); engines.stopPlay(); });
+  win.webContents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { killRaw(); engines.stopPlay(); engines.stopLive(); } });
+  win.webContents.on('render-process-gone', () => { killRaw(); engines.stopPlay(); engines.stopLive(); });
   win.loadFile(path.join(__dirname, process.argv.includes('--old') ? 'index.html' : 'ui2/index.html'));
 }
 
@@ -68,7 +68,7 @@ ipcMain.handle('explorer:game', async (_e, variant, off, len) => {
   return null;
 });
 ipcMain.handle('open-pdn', async () => {
-  const r = await dialog.showOpenDialog({ filters: [{ name: 'PDN', extensions: ['pdn', 'txt'] }], properties: ['openFile'] });
+  const r = await dialog.showOpenDialog({ filters: [{ name: 'PDN or PGN', extensions: ['pdn', 'pgn', 'txt'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
 });

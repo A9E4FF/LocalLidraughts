@@ -1,7 +1,7 @@
 ﻿import { piotr } from 'draughts'
 import { read } from 'draughtsground/fen';
 import { Key } from 'draughtsground/types'
-import { field2key, movesDown100, movesUp100, movesHorizontal100, movesDown64, movesUp64, movesHorizontal64, opposite } from 'draughtsground/util'
+import { field2key, moveTables, isFrisian, opposite } from 'draughtsground/util'
 
 function key2piotr(key: Key) {
   for (let p in piotr) {
@@ -22,11 +22,8 @@ export function calcDests(fen: string, variant: Variant): string {
     whitePlays = turnColor === 'white',
     piecesKeys: Key[] = Object.keys(pieces) as Key[];
 
-  const frisianVariant = variant.key === 'frisian' || variant.key === 'frysk',
-    is100 = variant.board.size[0] === 10,
-    movesUp = is100 ? movesUp100 : movesUp64,
-    movesDown = is100 ? movesDown100 : movesDown64,
-    movesHorizontal = is100 ? movesHorizontal100 : movesHorizontal64;
+  const frisianVariant = isFrisian(variant.key),
+    { up: movesUp, down: movesDown, horizontal: movesHorizontal } = moveTables(variant.board.size[0]);
 
   let allDests = '', captures = false;
   for (const key of piecesKeys) {

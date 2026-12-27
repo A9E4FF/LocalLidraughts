@@ -1,6 +1,6 @@
 import * as cg from './types'
 import { allKeys, algebraicKeys } from './util'
-import { fieldOfName } from './full'
+import { fieldOfName, isNamed } from './full'
 
 export const initial: cg.FEN = 'W31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50:B1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20';
 
@@ -41,7 +41,7 @@ export function read(fen: cg.FEN, fields?: number, full?: string): cg.Pieces {
           fieldStr = fenPiece;
           break;
       }
-      if (full === 'dameo' && fieldOfName(fieldStr)) fieldStr = fieldOfName(fieldStr).toString();
+      if (isNamed(full) && fieldOfName(fieldStr)) fieldStr = fieldOfName(fieldStr).toString();
       if (fieldStr.length === 1) fieldStr = '0' + fieldStr;
       let fieldNumber = parseInt(fieldStr);
       if (!fieldNumber) {
@@ -223,4 +223,10 @@ export function readKingMoves(fen: cg.FEN): cg.KingMoves | undefined {
     result.black.key = playerMoves[0].slice(1) as cg.Key;
 
   return result;
+}
+
+/** Artamonov's checkers: the pieces taken by White and Black, from the part :T of a FEN. */
+export function takenOf(fen: cg.FEN): [number, number] | undefined {
+  const m = fen && fen.match(/:T(\d+),(\d+),/);
+  return m ? [+m[1], +m[2]] : undefined;
 }

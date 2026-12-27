@@ -1,0 +1,18 @@
+[package]
+name = "frisian-sizes"
+version = "0.1.0"
+edition = "2024"
+description = "Frisian draughts on 8x8, 12x12 and 14x14, on the design of shashki (github.com/grok-rs/draughts, MIT)"
+license = "MIT"
+
+# One board a program; without a feature 10x10, to compare with Fryske.
+[features]
+b8 = []
+b12 = []
+b14 = []
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

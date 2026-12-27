@@ -275,6 +275,17 @@ export function view(ctrl: AnalyseCtrl): VNode {
           h('div.range_value', ceval.maxDepth() + ' / 40')
         ]);
       }) : () => null)('analyse-maxdepth'),
+      ((window as any).ldJudge ? (id => {
+        const judge = (window as any).ldJudge;
+        return h('div.setting', { attrs: { title: 'How deep the engine searches each move for the game report. Endgames are searched deeper.' } }, [
+          h('label', { attrs: { 'for': id } }, 'Game review depth'),
+          h('input#' + id, {
+            attrs: { type: 'range', min: 6, max: 40, step: 1 },
+            hook: rangeConfig(() => judge.depth(), judge.setDepth)
+          }),
+          h('div.range_value', judge.depth() + ' / 40')
+        ]);
+      }) : () => null)('analyse-reviewdepth'),
       ((window as any).ldEngine ? (id => {
         const max = 5;
         return h('div.setting', [

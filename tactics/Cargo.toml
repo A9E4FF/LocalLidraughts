@@ -1,0 +1,15 @@
+[package]
+name = "tactics"
+version = "0.1.0"
+edition = "2024"
+description = "The finder of combinations in Frisian draughts, for the page of Lidraughts Desktop"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

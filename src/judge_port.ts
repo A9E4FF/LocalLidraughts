@@ -1,3 +1,4 @@
+import { takenOf } from '../ui/draughtsground/src/fen';
 import { fullPos } from 'draughtsground/full';
 // Move symbols for the ported lidraughts UI: judges every move of the game tree from the engine evaluations the
 // live engine panel stores in node.ceval, writes the result into node.glyphs (so the real move list shows the
@@ -55,11 +56,14 @@ export function evaluated(node: any): any {
   return node.dests !== '' && node.children[0] && countMoves(node) === 1 ? evaluated(node.children[0]) : node;
 }
 
+/** Who has won at the end of the game, undefined for a draw. */
+export const winnerOf = (node: any) => Position.fromFen((VARIANTS as any)[ctrl.data.game.variant.key], strip(node.fen)).winner();
+
 /** White's winning chances (0..100) in a position, from its evaluation. A side without moves has lost. */
 export function whiteWin(node: any): number | undefined {
   node = evaluated(node);
   const ev = evalOf(node);
-  if (node.dests === '') return node.fen.charAt(0) === 'W' ? 0 : 100;
+  if (node.dests === '') { const w = winnerOf(node); return w === 'w' ? 100 : w === 'b' ? 0 : 50; }
   if (!ev || ev.depth < MIN_DEPTH || !ev.pvs || !ev.pvs.length) return;
   return winPct(men(ev.pvs[0]));
 }
@@ -117,7 +121,7 @@ function judgeAlone(parent: any, child: any): Judgement | undefined {
   let after: number, score: Score;
   const end = evaluated(child), ce = evalOf(end);
   if (ce && ce.depth >= MIN_DEPTH && ce.pvs && ce.pvs.length) { after = mover * men(ce.pvs[0]); score = scoreOf(ce.pvs[0]); }
-  else if (end.dests === '') { const won = end.fen.charAt(0) === (mover === 1 ? 'B' : 'W'); after = won ? 10 : -10; score = { win: won ? 1 : -1 }; } // the side to move has no move left
+  else if (end.dests === '') { const w = winnerOf(end), sign = !w ? 0 : (w === 'w') === (mover === 1) ? 1 : -1; after = sign * mostMen(ctrl.data.game.variant.key); score = sign ? { win: sign } : { cp: 0 }; } // the side to move has no move left
   else return;
   const fault = lidraughtsFault(scoreOf(top), score);
   if (fault) { if (!isBest(parent, child, top)) return fault; } // the engine's own move is never blamed, as on lidraughts
@@ -185,8 +189,10 @@ function updateBadge() {
 // ---- Analyse game: visit every mainline position and wait until the live engine has evaluated it ----
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-/** The depth a report is made with: the depth set in the menu, within reason. */
-export const reportDepth = () => Math.min(ctrl.ceval.effectiveMaxDepth() >= 99 ? 12 : ctrl.ceval.effectiveMaxDepth(), 18);
+/** The depth a report is made with: "Game review depth" in the menu. Until that is set, the analysis depth, within reason. */
+export const reportDepth = () => parseInt(localStorage.getItem('ld.reviewDepth') || '') ||
+  Math.min(ctrl.ceval.effectiveMaxDepth() >= 99 ? 12 : ctrl.ceval.effectiveMaxDepth(), 18);
+const setReportDepth = (v: number) => { localStorage.setItem('ld.reviewDepth', '' + v); ctrl.redraw(); };
 
 let wanted = 0; // depth for the position the report is at, 0 when no report is being made
 
@@ -265,6 +271,15 @@ export function countMoves(node: any): number {
   return d;
 }
 
+/** Artamonov's checkers: below the board, how many pieces each side has taken. That decides the game and cannot be seen on the board. */
+function updateTaken() {
+  const host = document.querySelector('.analyse__board'), t = ctrl.node && takenOf(ctrl.node.fen);
+  let line = document.getElementById('ld-taken');
+  if (!t || !host) { if (line) line.remove(); return; }
+  if (!line || line.parentNode !== host) { if (line) line.remove(); line = document.createElement('div'); line.id = 'ld-taken'; host.appendChild(line); }
+  line.textContent = `Pieces taken: White ${t[0]}, Black ${t[1]}`;
+}
+
 // ---- controls live in the analysis menu of the real UI (ui/analyse/src/actionMenu.ts) ----
 function toggleSymbols() {
   symbols = !symbols; localStorage.setItem('ld.symbols', symbols ? '1' : '0');
@@ -275,9 +290,9 @@ export function install(analyse: any): void {
   ctrl = analyse.ctrl;
   if (!ctrl) return;
   const orig = ctrl.redraw;
-  ctrl.redraw = () => { applyGlyphs(); orig(); updateBadge(); };
+  ctrl.redraw = () => { applyGlyphs(); orig(); updateBadge(); updateTaken(); };
   window.ldSearchDepth = () => wanted;
-  window.ldJudge = { symbols: () => symbols, toggleSymbols, analyseGame, running: () => running, progress: () => progress };
+  window.ldJudge = { symbols: () => symbols, toggleSymbols, analyseGame, running: () => running, progress: () => progress, depth: reportDepth, setDepth: setReportDepth };
   window.addEventListener('resize', updateBadge);
-  applyGlyphs(); updateBadge();
+  applyGlyphs(); updateBadge(); updateTaken();
 }

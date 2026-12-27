@@ -23,13 +23,19 @@ const BUNDLED = [
   { id: 'scan', name: 'Scan 3.1', exe: inEngines('scan', 'scan'), variants: { standard: 'normal', frisian: 'frisian' }, params: {}, enabled: true },
   { id: 'run-gen2', name: 'rún_gen2', exe: inEngines('run_gen2', 'engine'), variants: { frisian: 'frisian' }, params: {}, enabled: true },
   { id: 'fryske', name: 'Frisian NN', exe: inEngines('fryske', 'fryske'), variants: { frisian: 'frisian' }, params: {}, enabled: true },
+  { id: 'frisian8-nn', name: 'Frisian 8x8 NN', exe: inEngines('frisian8', 'frisian8'), variants: { frisian8: 'frisian8' }, params: {}, enabled: true },
+  { id: 'frisian12-nn', name: 'Frisian 12x12 NN', exe: inEngines('frisian12', 'frisian12'), variants: { frisian12: 'frisian12' }, params: {}, enabled: true },
+  { id: 'frisian14-nn', name: 'Frisian 14x14 NN', exe: inEngines('frisian14', 'frisian14'), variants: { frisian14: 'frisian14' }, params: {}, enabled: true },
   { id: 'run-brazilian', name: 'rún_brazilian', exe: inEngines('run_brazilian', 'scan'), variants: { brazilian: 'brazilian' }, params: {}, enabled: true },
   { id: 'soberana', name: 'Soberana', exe: inEngines('soberana', 'soberana'), protocol: 'uci', variants: { brazilian: 'brazilian' }, params: {}, enabled: true },
   { id: 'shashki', name: 'shashki', exe: inEngines('shashki', 'shashki'), protocol: 'uci', variants: { russian: 'russian' }, params: {}, enabled: true },
   { id: 'dameo-nn', name: 'Dameo NN', exe: inEngines('dameo', 'dameo'), variants: { dameo: 'dameo' }, params: {}, enabled: true },
   { id: 'altai-nn', name: 'Altai NN', exe: inEngines('altai', 'altai'), variants: { altai: 'altai' }, params: {}, enabled: true },
+  { id: 'turkish-nn', name: 'Turkish NN', exe: inEngines('turkish', 'turkish'), variants: { turkish: 'turkish' }, params: {}, enabled: true },
+  { id: 'artamonov-nn', name: 'Artamonov NN', exe: inEngines('artamonov', 'artamonov'), variants: { artamonov: 'artamonov' }, params: {}, enabled: true },
 ];
-const present = e => fs.existsSync(fullPath(e.exe));
+// Where an engine of the list above is: beside the program, or in a folder "engines" next to the program's folder. Undefined if it is not there.
+const found = e => [e.exe, path.resolve(HOME, '..', e.exe)].find(x => fs.existsSync(fullPath(x)));
 
 // The list of engines belongs to the engines folder beside the program. Without such a folder, or when it cannot be written, it is in the app data folder.
 function configFile() {
@@ -48,9 +54,9 @@ function loadConfig() {
   const seenPath = configPath.replace(/\.json$/, '-added.json');
   let seen = [];
   try { seen = JSON.parse(fs.readFileSync(seenPath, 'utf8')); } catch (e) { /* none yet */ }
-  const fresh = BUNDLED.filter(b => !seen.includes(b.id) && present(b));
+  const fresh = BUNDLED.filter(b => !seen.includes(b.id)).map(b => Object.assign({}, b, { exe: found(b) })).filter(b => b.exe);
   if (fresh.length) {
-    const added = fresh.filter(b => !list.some(e => e.id === b.id || String(fullPath(e.exe)).toLowerCase() === fullPath(b.exe).toLowerCase())).map(b => Object.assign({}, b));
+    const added = fresh.filter(b => !list.some(e => e.id === b.id || String(fullPath(e.exe)).toLowerCase() === fullPath(b.exe).toLowerCase()));
     list = list.concat(added);
     try {
       fs.mkdirSync(path.dirname(configPath), { recursive: true });
@@ -58,7 +64,7 @@ function loadConfig() {
       fs.writeFileSync(seenPath, JSON.stringify(seen.concat(fresh.map(b => b.id))));
     } catch (e) { /* tried again next time */ }
   }
-  for (const e of list) if (['scan', 'soberana', 'run-gen2', 'run-brazilian', 'shashki', 'fryske', 'dameo-nn', 'altai-nn'].includes(e.id) && !(e.params && e.params.threads)) e.params = Object.assign({}, e.params, { threads: String(defaultThreads()) });
+  for (const e of list) if (['scan', 'soberana', 'run-gen2', 'run-brazilian', 'shashki', 'fryske', 'frisian8-nn', 'frisian12-nn', 'frisian14-nn', 'dameo-nn', 'altai-nn', 'turkish-nn', 'artamonov-nn'].includes(e.id) && !(e.params && e.params.threads)) e.params = Object.assign({}, e.params, { threads: String(defaultThreads()) });
   return list;
 }
 /** the engine as it is started: with its full path */
@@ -95,8 +101,34 @@ function playEngine(engineId, variant) {
   return mine.engine;
 }
 
+// Live Engine: every board has its own processes, so that games run at the same time and never wait for each other. With many of them
+// each one gets one thread and smaller tables than in analysis.
+const live = new Map(); // seat = `${board}|${engineId}|${variant}` -> { promise of the engine, engine, info }
+const running = new Set();
+const SMALL = { 'tt-size': 22, 'bb-size': 5 };
+function closeSeat(seat) { const s = live.get(seat); live.delete(seat); if (s) try { s.engine.quit(); } catch (e) { /* it has ended */ } }
+function stopLive(board) { for (const seat of [...live.keys()]) if (board === undefined || seat.split('|')[0] === String(board)) closeSeat(seat); }
+function liveSeat(board, engineId, variant) {
+  const seat = board + '|' + engineId + '|' + variant, have = live.get(seat);
+  if (have && !have.failed) return have;
+  closeSeat(seat);
+  const cfg = findEngine(engineId), value = cfg && (cfg.variants || {})[variant];
+  if (!value) throw new Error(cfg ? cfg.name + ' is not set up for ' + variant : 'This engine is no longer in the list of engines');
+  const params = Object.assign({}, cfg.params || {}, { variant: value, threads: '1' });
+  const engine = new HubEngine({ exe: cfg.exe, cwd: cfg.cwd || undefined, protocol: cfg.protocol, args: cfg.args, net: cfg.net, params, most: SMALL });
+  const mine = { engine };
+  const started = engine.start();
+  const proc = engine.proc; // there at once, before the engine has answered
+  if (proc) { running.add(proc); proc.on('exit', () => running.delete(proc)); }
+  mine.promise = started.then(() => { engine.proc.on('exit', () => { mine.failed = true; }); return engine; }, e => { mine.failed = true; try { engine.quit(); } catch (x) { /* ignore */ } throw new Error(cfg.name + ': ' + e.message); });
+  mine.promise.catch(() => {});
+  live.set(seat, mine);
+  return mine;
+}
+
 function stopAll() {
   stopPlay();
+  stopLive();
   for (const p of instances.values()) p.then(e => e.quit()).catch(() => {});
   instances.clear();
 }
@@ -143,7 +175,25 @@ function register(getWindow) {
     catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('play:stop', async () => { if (playing) { const e = await playing.engine.catch(() => null); if (e) await e.stop(); } return true; });
+  // a new game: the engine of this seat is started and ready before its clock runs
+  ipcMain.handle('live:start', async (_e, board, engineId, variant) => { try { (await liveSeat(board, engineId, variant).promise).newGame(); return {}; } catch (e) { return { error: e.message }; } });
+  // req: { board, engineId, variant, pos, moves, depth (0 = none), movetime (seconds) }
+  ipcMain.handle('live:move', async (_e, req) => {
+    try {
+      const engine = await liveSeat(req.board, req.engineId, req.variant).promise;
+      let info = {};
+      const res = await engine.search({ pos: req.pos, moves: req.moves, depth: req.depth || undefined, movetime: req.movetime, think: true }, i => {
+        if (i.score !== undefined && !(i.rank > 1)) info = { score: i.score, depth: i.depth };
+      });
+      return Object.assign({ move: res.move }, info);
+    } catch (e) { return { error: e.message }; }
+  });
+  // the search of a board is no longer wanted; its engines stay
+  ipcMain.handle('live:halt', async (_e, board) => { for (const [seat, s] of live) if (seat.split('|')[0] === String(board)) { const e = await s.promise.catch(() => null); if (e) await e.stop(); } return true; });
+  ipcMain.handle('live:close', (_e, board) => { stopLive(board); return true; });
   app.on('before-quit', stopAll);
+  // the program ends before an engine that is busy would be stopped by its timer
+  app.on('will-quit', () => { for (const p of running) try { p.kill(); } catch (e) { /* ignore */ } });
 }
 
-module.exports = { register, stopPlay, findEngine };
+module.exports = { register, stopPlay, stopLive, findEngine };

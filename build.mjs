@@ -25,7 +25,7 @@ export const plugin = {
     });
   },
 };
-export const options = { bundle: true, plugins: [plugin], target: 'chrome120', logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' } };
+export const options = { bundle: true, plugins: [plugin], target: 'chrome120', logLevel: 'error', loader: { '.wasm': 'binary' }, define: { 'process.env.NODE_ENV': '"production"' } };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });

@@ -43,16 +43,17 @@ export function hubPos(pos: Position): string {
     const { w, b } = pos.altai;
     s += (w.jump ? 'j' : '-') + (b.jump ? 'j' : '-') + (w.at || b.at ? ':' + [w.at, w.back, b.at, b.back].join() : '');
   }
+  if (pos.variant.shared) { const t = pos.taken; s += ':' + [t.w, t.b, t.last, t.late].join(); } // Artamonov's checkers, as in the FEN
   return s;
 }
 
 /**
- * Hub move text: "32-28" for quiet moves, "28x19x23" (from, to, captured pieces) for captures. In Altai draughts a K at the end says that
- * the shatra was crowned on the way: `before`, the position before the move, is needed for that.
+ * Hub move text: "32-28" for quiet moves, "28x19x23" (from, to, captured pieces) for captures. In Altai draughts and
+ * Artamonov's checkers a K at the end says that the piece was crowned on the way: `before`, the position before the move, is needed for that.
  */
 export function hubMove(m: Move, before?: Position): string {
   if (!m.captured.length) return m.from + '-' + m.to;
-  const crowned = before && before.variant.full === 'altai' && !m.king && before.crowns(m) && !before.crowns({ ...m, path: [m.to] });
+  const crowned = before && (before.variant.full === 'altai' || before.variant.shared) && !m.king && before.crowns(m) && !before.crowns({ ...m, path: [m.to] });
   return [m.from, m.to].concat(m.captured).join('x') + (crowned ? 'K' : '');
 }
 
@@ -92,6 +93,21 @@ function hook() {
   if (hooked) return;
   hooked = true;
   window.api.onEngineInfo((m: any) => { const h = handlers.get(m.sid); if (h) h(m); });
+}
+
+/** One search with an engine beside the live one: its last report (score in men for the side to move, depth), undefined if it gave none. */
+export async function evaluate(engineId: string, variant: string, pos: string, moves: string[], depth: number): Promise<{ score: number; depth: number; pv: string[] } | undefined> {
+  hook();
+  const sid = ++sidCounter;
+  let last: any, ended = () => {};
+  const end = new Promise<void>(r => { ended = r; });
+  handlers.set(sid, m => { if (m.end) ended(); else if (m.info.score !== undefined && !(m.info.rank > 1)) last = { score: m.info.score, depth: m.info.depth || 0, pv: m.info.pv || (last ? last.pv : []) }; });
+  try {
+    const res = await window.api.engineSearch({ sid, engineId, variant, pos, moves, depth, multipv: 1 });
+    if (res.error) throw new Error(res.error);
+    await end;
+    return last;
+  } finally { handlers.delete(sid); }
 }
 
 export interface Run { cancel(): void }

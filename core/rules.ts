@@ -1,12 +1,14 @@
-// Draughts rules for International (10x10), Frisian (10x10), Brazilian (8x8) and Russian (8x8); Dameo and Altai draughts have their moves in
-// dameo.ts and altai.ts. Square numbering follows lidraughts: square 1 is the top-left dark square from White's side, numbers run row by row.
-// Dameo uses all 64 squares (1 = a8, 64 = h1), Altai draughts 62 fields.
+// Draughts rules for International (10x10), Frisian (10x10, and the same rules on 8x8, 12x12 and 14x14), Brazilian (8x8) and Russian (8x8); Dameo, Altai draughts, Turkish
+// draughts and Artamonov's checkers have their moves in dameo.ts, altai.ts, turkish.ts and artamonov.ts. Square numbering follows lidraughts: square 1 is the top-left dark square from White's side, numbers run row by row.
+// Dameo and Turkish draughts use all 64 squares (1 = a8, 64 = h1), Altai draughts 62 fields.
 import { dameoMoves } from './dameo';
 import { altaiMoves, altaiCrown, altaiStart, AltaiState } from './altai';
+import { turkishMoves } from './turkish';
+import { artamonovMoves, artamonovFen, afterMove, noneTaken, pieces, readTaken, Taken } from './artamonov';
 
 export type Color = 'w' | 'b';
 export type Cell = '' | 'w' | 'W' | 'w+' | 'b' | 'B' | 'b+'; // man, king and (Altai draughts only) biy
-export type VariantKey = 'standard' | 'brazilian' | 'frisian' | 'russian' | 'dameo' | 'altai';
+export type VariantKey = 'standard' | 'brazilian' | 'frisian' | 'frisian8' | 'frisian12' | 'frisian14' | 'russian' | 'dameo' | 'altai' | 'turkish' | 'artamonov';
 
 export interface Variant {
   key: VariantKey;
@@ -15,16 +17,23 @@ export interface Variant {
   rows: number; // starting rows per side
   frisian?: boolean; // 8 capture directions, value rule, king move limit
   russian?: boolean; // any capture may be chosen, and a man that reaches the last row goes on capturing as a king
-  full?: 'dameo' | 'altai'; // a board where pieces stand on squares of both colours
+  full?: 'dameo' | 'altai' | 'turkish'; // a board where pieces stand on squares of both colours
+  shared?: boolean; // all pieces have one colour and belong to both players; the number of pieces taken decides
 }
 
 export const VARIANTS: Record<VariantKey, Variant> = {
   standard: { key: 'standard', name: 'International (10x10)', size: 10, rows: 4 },
   brazilian: { key: 'brazilian', name: 'Brazilian (8x8)', size: 8, rows: 3 },
   frisian: { key: 'frisian', name: 'Frisian (10x10)', size: 10, rows: 4, frisian: true },
+  // two empty rows between the men at the start, as on 10x10
+  frisian8: { key: 'frisian8', name: 'Frisian 8x8', size: 8, rows: 3, frisian: true },
+  frisian12: { key: 'frisian12', name: 'Frisian 12x12', size: 12, rows: 5, frisian: true },
+  frisian14: { key: 'frisian14', name: 'Frisian 14x14', size: 14, rows: 6, frisian: true },
   russian: { key: 'russian', name: 'Russian (8x8)', size: 8, rows: 3, russian: true },
   dameo: { key: 'dameo', name: 'Dameo (8x8)', size: 8, rows: 3, full: 'dameo' },
   altai: { key: 'altai', name: 'Altai draughts (shatra)', size: 14, rows: 0, full: 'altai' },
+  turkish: { key: 'turkish', name: 'Turkish (dama)', size: 8, rows: 2, full: 'turkish' },
+  artamonov: { key: 'artamonov', name: 'Artamonov\u2019s checkers', size: 8, rows: 3, shared: true },
 };
 
 export interface Geometry {
@@ -38,7 +47,7 @@ export interface Geometry {
 const geoCache: Record<string, Geometry> = {};
 /** First and last column of a row on a full board: Altai draughts has a fortress of 3x3 and a gate of one field at both ends. */
 function rowSpan(full: string, r: number): [number, number] {
-  if (full === 'dameo') return [0, 7];
+  if (full !== 'altai') return [0, 7];
   return r === 3 || r === 10 ? [3, 3] : r < 3 || r > 10 ? [2, 4] : [0, 6];
 }
 export function geometry({ size, full }: { size: number; full?: string }): Geometry {
@@ -66,12 +75,18 @@ export interface Move {
 
 export interface KingMoves { w: number; b: number; wp: number; bp: number } // Frisian: consecutive king moves and the king's square
 
+/** A king among many scattered pieces, above all on 12x12 and 14x14, can have millions of ways to capture. Beyond this many steps
+ *  not all of them are looked at; the most valuable captures found so far are the legal ones then. Our engines do the same. */
+const WAYS = 60000;
+interface Ways { left: number; seen?: Set<string> }
+
 export class Position {
   board: Cell[];
   turn: Color;
   geo: Geometry;
   km: KingMoves = { w: 0, b: 0, wp: 0, bp: 0 };
   altai: AltaiState = altaiStart();
+  taken: Taken = noneTaken(); // Artamonov's checkers
   constructor(public variant: Variant, board?: Cell[], turn: Color = 'w') {
     this.geo = geometry(variant);
     this.board = board ? board.slice() : new Array(this.geo.squares + 1).fill('');
@@ -80,16 +95,17 @@ export class Position {
   static initial(variant: Variant): Position {
     if (variant.full) return Position.fromFen(variant, START[variant.full]);
     const p = new Position(variant), n = p.geo.squares, per = variant.size / 2;
-    for (let s = 1; s <= variant.rows * per; s++) p.board[s] = 'b';
+    for (let s = 1; s <= variant.rows * per; s++) p.board[s] = variant.shared ? 'w' : 'b';
     for (let s = n - variant.rows * per + 1; s <= n; s++) p.board[s] = 'w';
     return p;
   }
-  clone(): Position { const p = new Position(this.variant, this.board, this.turn); p.km = Object.assign({}, this.km); p.altai = { w: { ...this.altai.w }, b: { ...this.altai.b } }; return p; }
+  clone(): Position { const p = new Position(this.variant, this.board, this.turn); p.km = Object.assign({}, this.km); p.altai = { w: { ...this.altai.w }, b: { ...this.altai.b } }; p.taken = { ...this.taken }; return p; }
 
   private color(c: Cell): Color | '' { return c === '' ? '' : colorOf(c); }
 
   legalMoves(): Move[] {
-    if (this.variant.full) return this.variant.full === 'dameo' ? dameoMoves(this) : altaiMoves(this);
+    if (this.variant.full) return FULL_MOVES[this.variant.full](this);
+    if (this.variant.shared) return artamonovMoves(this);
     const caps = this.captures();
     if (caps.length) return caps;
     return this.simpleMoves();
@@ -128,7 +144,12 @@ export class Position {
       const king = c === 'W' || c === 'B';
       const n = found.length;
       b[s] = ''; // the moving piece leaves its square
-      this.search(s, king, s, [], [], found);
+      const w: Ways = { left: WAYS };
+      this.search(s, king, s, [], [], found, w);
+      if (w.left < 0) { // too many ways: once more, each square with the same pieces taken only once
+        found.length = n;
+        this.search(s, king, s, [], [], found, { left: WAYS, seen: new Set() });
+      }
       b[s] = c;
       for (let i = n; i < found.length; i++) found[i].king = king; // what it was before the move
     }
@@ -147,7 +168,13 @@ export class Position {
     return found.filter(m => m.captured.length === max);
   }
 
-  private search(origin: number, king: boolean, at: number, taken: number[], path: number[], out: Move[]) {
+  private search(origin: number, king: boolean, at: number, taken: number[], path: number[], out: Move[], ways: Ways) {
+    if (ways.seen && taken.length > 3) {
+      const k = at + ':' + taken.slice().sort((x, y) => x - y).join();
+      if (ways.seen.has(k)) return;
+      ways.seen.add(k);
+    }
+    if (--ways.left < 0) return;
     const g = this.geo, b = this.board, me = this.turn;
     let any = false;
     const nd = this.variant.frisian ? 8 : 4;
@@ -165,7 +192,7 @@ export class Position {
       for (const land of lands) {
         any = true;
         // a man that reaches the far row mid-capture stays a man for the rest of the move, except in Russian draughts
-        this.search(origin, king || (!!this.variant.russian && g.row[land] === this.lastRow), land, t2, path.concat(land), out);
+        this.search(origin, king || (!!this.variant.russian && g.row[land] === this.lastRow), land, t2, path.concat(land), out, ways);
       }
     }
     if (!any && taken.length) out.push({ from: origin, to: at, path, captured: taken });
@@ -186,11 +213,11 @@ export class Position {
   crowns(m: Move): boolean {
     if (this.variant.full === 'altai') return !!m.king || (this.board[m.from] === this.turn && m.path.some(s => altaiCrown(this.turn, s)));
     const row = this.geo.row, last = this.lastRow;
-    return !!m.king || row[m.to] === last || (!!this.variant.russian && m.path.some(s => row[s] === last));
+    return !!m.king || row[m.to] === last || ((!!this.variant.russian || !!this.variant.shared) && m.path.some(s => row[s] === last));
   }
   /** Moves with the same key lead to the same position: the way of a capture may differ, but not what is taken. */
   moveKey(m: Move): string {
-    return m.from + '>' + m.to + ':' + m.captured.slice().sort((a, b) => a - b).join(',') + ((this.variant.russian || this.variant.full === 'altai') && this.crowns(m) ? 'K' : '');
+    return m.from + '>' + m.to + ':' + m.captured.slice().sort((a, b) => a - b).join(',') + ((this.variant.russian || this.variant.shared || this.variant.full === 'altai') && this.crowns(m) ? 'K' : '');
   }
 
   /** Apply a legal move and return the new position. */
@@ -201,6 +228,7 @@ export class Position {
     p.board[m.to] = this.crowns(m) ? piece.toUpperCase() as Cell : piece;
     p.turn = this.turn === 'w' ? 'b' : 'w';
     if (this.variant.frisian) p.updateKingMoves(this, m, piece);
+    if (this.variant.shared) p.taken = afterMove(this.taken, this.turn, m, pieces(this));
     if (this.variant.full === 'altai') {
       const mine = p.altai[this.turn], sideways = piece === this.turn && !m.captured.length && this.geo.row[m.from] === this.geo.row[m.to] && Math.abs(m.from - m.to) === 1;
       mine.at = sideways ? m.to : 0; mine.back = sideways ? m.from : 0;
@@ -235,10 +263,10 @@ export class Position {
     const same = legal.filter(x => x.captured.length && x.from === m.from && x.to === m.to).length > 1;
     return n(m.from) + 'x' + (same ? m.path.map(n).join('x') : n(m.to));
   }
-  /** Squares are numbers, in Dameo a1 to h8. */
-  squareName(s: number): string { return this.variant.full === 'dameo' ? 'abcdefgh'[this.geo.col[s]] + (8 - this.geo.row[s]) : String(s); }
+  /** Squares are numbers, in Dameo and Turkish draughts a1 to h8. */
+  squareName(s: number): string { return named(this.variant) ? 'abcdefgh'[this.geo.col[s]] + (8 - this.geo.row[s]) : String(s); }
   private squareOf(t: string): number {
-    if (this.variant.full === 'dameo' && /^[a-h][1-8]$/.test(t)) return (8 - +t[1]) * 8 + t.charCodeAt(0) - 96;
+    if (named(this.variant) && /^[a-h][1-8]$/.test(t)) return (8 - +t[1]) * 8 + t.charCodeAt(0) - 96;
     return +t;
   }
 
@@ -268,6 +296,7 @@ export class Position {
     let extra = (k.w || k.b) ? `:K${k.w},${k.b},${k.wp},${k.bp}` : '';
     // Altai draughts: whose biy has moved, and for each side the shatra that may not go back sideways at once, with the field it came from
     if (!a.w.jump || !a.b.jump || a.w.at || a.b.at) extra = `:A${a.w.jump ? '' : 'w'}${a.b.jump ? '' : 'b'},${a.w.at},${a.w.back},${a.b.at},${a.b.back}`;
+    if (this.variant.shared) extra = artamonovFen(this.taken);
     return (this.turn === 'w' ? 'W' : 'B') + ':W' + w.join(',') + ':B' + bl.join(',') + extra;
   }
 
@@ -281,6 +310,8 @@ export class Position {
       if (f === 'K' && /^K\d+,\d+,\d+,\d+$/.test(part)) { const [a, b, c, d] = part.slice(1).split(',').map(Number); p.km = { w: a, b, wp: c, bp: d }; continue; }
       const am = part.match(/^A(w?)(b?),(\d+),(\d+),(\d+),(\d+)$/);
       if (am) { p.altai = { w: { jump: !am[1], at: +am[3], back: +am[4] }, b: { jump: !am[2], at: +am[5], back: +am[6] } }; continue; }
+      const tm = variant.shared && readTaken(part);
+      if (tm) { p.taken = tm; continue; }
       if (part.length === 1 && (f === 'W' || f === 'B')) { p.turn = f.toLowerCase() as Color; continue; }
       if (f !== 'W' && f !== 'B') continue;
       for (const tok of part.slice(1).split(',')) {
@@ -289,7 +320,7 @@ export class Position {
         const n = !alg ? parseInt(sq, 10) : variant.full ? p.squareOf(sq) : (8 - +sq[1]) * 4 + ('abcdefgh'.indexOf(sq[0]) >> 1) + 1; // a1-h8 names: 8x8 only
         const range = alg ? null : sq.match(/^\d+-(\d+)$/), last = range ? +range[1] : n; // "35-38" = 35, 36, 37 and 38
         if (!n || Math.max(n, last) > p.geo.squares) continue;
-        for (let s = n; s <= last; s++) p.board[s] = (biy ? f.toLowerCase() + '+' : king ? f : f.toLowerCase()) as Cell;
+        for (let s = n; s <= last; s++) p.board[s] = (variant.shared ? (king ? 'W' : 'w') : biy ? f.toLowerCase() + '+' : king ? f : f.toLowerCase()) as Cell;
       }
     }
     const t = fen.trim().split(':')[0];
@@ -307,13 +338,24 @@ export class Position {
     return out;
   }
 
-  result(): '1-0' | '0-1' | undefined {
-    if (!this.legalMoves().length) return this.turn === 'w' ? '0-1' : '1-0';
+  result(): '1-0' | '0-1' | '1/2-1/2' | undefined {
+    if (this.legalMoves().length) return;
+    const w = this.winner();
+    return w === 'w' ? '1-0' : w === 'b' ? '0-1' : '1/2-1/2';
+  }
+  /** Who has won when the side to move has no move, undefined for a draw: the other side, in Artamonov's checkers whoever has taken more. */
+  winner(): Color | undefined {
+    if (this.variant.shared) return this.taken.w > this.taken.b ? 'w' : this.taken.w < this.taken.b ? 'b' : undefined;
+    return this.turn === 'w' ? 'b' : 'w';
   }
 }
 
+const FULL_MOVES = { dameo: dameoMoves, altai: altaiMoves, turkish: turkishMoves };
+/** Boards of 64 squares whose names are always a1 to h8. */
+export const named = (v: Variant) => v.full === 'dameo' || v.full === 'turkish';
 const START = {
   dameo: 'W:Wa1,b1,c1,d1,e1,f1,g1,h1,b2,c2,d2,e2,f2,g2,c3,d3,e3,f3:Ba8,b8,c8,d8,e8,f8,g8,h8,b7,c7,d7,e7,f7,g7,c6,d6,e6,f6',
+  turkish: 'W:Wa2,b2,c2,d2,e2,f2,g2,h2,a3,b3,c3,d3,e3,f3,g3,h3:Ba7,b7,c7,d7,e7,f7,g7,h7,a6,b6,c6,d6,e6,f6,g6,h6',
   altai: 'W:W39-52,Y53,54-62:B1-9,Y10,11-24',
 };
 export const colorOf = (c: Cell): Color => c[0].toLowerCase() as Color;

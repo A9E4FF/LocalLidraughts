@@ -96,7 +96,7 @@ export const isDark = (l: Look) => l.theme === 'dark' || (l.theme === 'system' &
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 /** CSS image of a board with n x n squares; the top left square is a light one. `base`: folder of the images as seen from the page. */
-export function boardImage(l: Look, board: string, n: 8 | 10): string {
+export function boardImage(l: Look, board: string, n: number): string {
   if (BOARDS[board]) return `url("${new URL('images/board/' + BOARDS[board][1].replace('*', n === 8 ? '64' : '100'), document.baseURI).href}")`;
   const [light, dark] = board === 'own' ? l.boardColors : FLAT[board].slice(1);
   let d = ''; for (let y = 0; y < n; y++) for (let x = 1 - (y % 2); x < n; x += 2) d += `M${x} ${y}h1v1h-1z`;
@@ -127,6 +127,8 @@ function lookCss(l: Look): string {
     css += `body.maple .is2d .${c} cg-board, body.maple .is2d.${c} cg-board { background-image: ${boardImage(l, l.board, n)}; }\n`;
   if (l.pieces !== DEFAULT.pieces) for (const w of [true, false]) for (const k of [false, true])
     css += `body .is2d .${k ? 'king' : 'man'}.${w ? 'white' : 'black'} { background-image: ${pieceImage(l, l.pieces, w, k)}; }\n`;
+  // 12x12 and 14x14: the picture of 10x10 is repeated beyond its edge, where its pattern goes on
+  for (const n of [12, 14]) css += `body .is2d .is${n * n} cg-board, body .is2d.is${n * n} cg-board { background-image: ${boardImage(l, l.board, 10)}; background-size: ${1000 / n}%; }\n`;
   // Altai draughts: the 8x8 picture goes on over a board of 7x14, css/desktop.css cuts out its shape
   css += `body .isaltai cg-container::before { background-image: ${boardImage(l, l.board, 8)}; }\n`;
   for (const w of [true, false]) {

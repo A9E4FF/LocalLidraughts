@@ -45,7 +45,7 @@ export function outcome(start: Position, line: string[], side: Color, max = 12):
     p = p.play(m);
     if (mine && man && (p.board[m.to] === 'W' || p.board[m.to] === 'B')) crowned = true;
     const next = p.legalMoves();
-    if (!next.length) return { material, crowned, wins: mine, plies: i + 1 };
+    if (!next.length) return { material, crowned, wins: p.winner() === side, plies: i + 1 };
     if (!next[0].captured.length) quiet = { material, crowned, wins: false, plies: i + 1 };
   }
   return quiet;

@@ -12,7 +12,7 @@ declare const $: any;
 
 const ME = { id: 'me', name: 'You' };
 const WHO = { u: 'me', s: '' };
-const VARIANT_LIST = [{ key: 'standard', name: 'International' }, { key: 'brazilian', name: 'Brazilian' }, { key: 'frisian', name: 'Frisian' }, { key: 'russian', name: 'Russian' }, { key: 'dameo', name: 'Dameo' }, { key: 'altai', name: 'Altai draughts' }];
+const VARIANT_LIST = [{ key: 'standard', name: 'International' }, { key: 'brazilian', name: 'Brazilian' }, { key: 'frisian', name: 'Frisian' }, { key: 'frisian8', name: 'Frisian 8x8' }, { key: 'frisian12', name: 'Frisian 12x12' }, { key: 'frisian14', name: 'Frisian 14x14' }, { key: 'russian', name: 'Russian' }, { key: 'dameo', name: 'Dameo' }, { key: 'altai', name: 'Altai draughts' }, { key: 'turkish', name: 'Turkish draughts' }, { key: 'artamonov', name: 'Artamonov\u2019s checkers' }];
 const TAG_ORDER = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result', 'WhiteElo', 'BlackElo', 'Variant', 'GameType', 'FEN', 'SetUp'];
 
 export class StudyServer {

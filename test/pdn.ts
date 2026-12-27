@@ -17,7 +17,7 @@ r = plies('bad variation', '1. 32-28 (1. 1-50 19-23 (2. 31-27)) 19-23 2. 28x19 1
 r = plies('variation bad later', '1. 32-28 (1. 31-27 17-21 2. 50-1 1-7) 19-23 *', 2, 1); eq('good part kept', r.g.root.children[1].children.length, 1);
 r = plies('nested', '1. 32-28 (1. 31-27 (1. 33-28)) 19-23 2. 28x19 14x23 *', 4); eq('nested children', r.g.root.children.length, 3);
 r = plies('illegal main move', '1. 32-28 19-23 2. 33-29 14x23 *', 2, 1); eq('message', r.problems[0], 'The game was read up to move 2. 33-29, which is not a legal move there.');
-for (const v of ['standard', 'brazilian', 'frisian', 'russian', 'dameo', 'altai'] as const) for (let i = 0; i < 60; i++) {
+for (const v of ['standard', 'brazilian', 'frisian', 'russian', 'dameo', 'altai', 'turkish', 'artamonov'] as const) for (let i = 0; i < 60; i++) {
   const g = new Game(VARIANTS[v]); let p: number[] = [];
   for (let k = 0; k < 90; k++) { const ms = g.position(p).legalMoves(); if (!ms.length) break; p = g.addMove(p, ms[Math.floor(Math.random() * ms.length)]); }
   const problems: string[] = [], b = parsePdn(writePdn(g), problems); eq('round trip ' + v, b.nodeAt(b.mainline()).fen, g.nodeAt(p).fen); eq('no problems', problems, []);
@@ -34,5 +34,12 @@ for (const v of ['standard', 'brazilian', 'frisian', 'russian', 'dameo', 'altai'
   const out = writePdn(new Game(VARIANTS.dameo)); eq('Dameo by name, without a game type', [/\[Variant "Dameo"\]/.test(out), /GameType/.test(out), parsePdn(out).variant.key], [true, false, 'dameo']);
   const d = parsePdn('[Variant "Dameo"]\n[FEN "W:Wa1,Kb2:Bc7,Kh8:H0:F1"]\n\n1. a1-a2! {x} c7-d6 *'); eq('Dameo: a position in the file', [d.startFen, d.nodeAt(d.mainline()).san, d.root.children[0].nags, d.root.children[0].comment], ['W:WKb2,a1:BKh8,c7', 'c7-d6', [1], 'x']);
   eq('Altai by both names', ['Altai draughts', 'Shatra'].map(n => parsePdn('[Variant "' + n + '"]\n\n1. 42-35 9-27 *').mainline().length), [2, 2]);
+}
+{ // Turkish draughts and Artamonov's checkers
+  const t = parsePdn('[GameType "30"]\n\n1. a3-a4 a6-a5 *'), out = writePdn(t); eq('Turkish by game type', [t.variant.key, t.mainline().length, /\[GameType "30"\]/.test(out), /\[Variant "Turkish"\]/.test(out)], ['turkish', 2, true, true]);
+  eq('Turkish by names', ['Turkish draughts', 'Dama', 'Türk daması, Turkish'].map(n => parsePdn('[Variant "' + n + '"]\n\n1. a3-a4 *').variant.key), ['turkish', 'turkish', 'turkish']);
+  eq('Dameo is not taken for it', parsePdn('[Variant "Dameo"]\n\n1. c3-c4 *').variant.key, 'dameo');
+  const g = new Game(VARIANTS.artamonov); let p: number[] = []; for (let i = 0; i < 4; i++) p = g.addMove(p, g.position(p).legalMoves()[0]);
+  const o = writePdn(g), b = parsePdn(o); eq('Artamonov by name, with the pieces taken', [/GameType/.test(o), b.variant.key, b.nodeAt(b.mainline()).fen, /:T2,2,/.test(b.nodeAt(b.mainline()).fen)], [false, 'artamonov', g.nodeAt(p).fen, true]);
 }
 if (failed) process.exit(1); console.log('pdn ok');

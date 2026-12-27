@@ -60,6 +60,8 @@ export function compute(ctrl: AnalyseCtrl): DrawShape[] {
     return makeShapesFromUci(ctrl.retro.showBadNode().uci, 'paleRed2');
   }
   if (hovering && hovering.fen === nFen) shapes = shapes.concat(makeShapesFromUci(hovering.uci, 'paleBlue'));
+  const tactic = (window as any).ldTactics && ctrl.showAutoShapes() ? (window as any).ldTactics.move() : undefined;
+  if (tactic) shapes = shapes.concat(makeShapesFromUci(tactic, 'yellow'));
   if (ctrl.showAutoShapes() && ctrl.showComputer()) {
     if (nEval.best) shapes = shapes.concat(makeShapesFromUci(nEval.best, 'paleGreen'));
     if (!hovering) {

@@ -32,7 +32,9 @@ body .analyse__tools { max-height: calc(var(--bw) - 40px); }
 #enginebox .ename { width: 130px; } #enginebox .eexe { width: 300px; } #enginebox .evar { width: 70px; }
 #enginebox .row { display: flex; gap: 8px; margin-top: 10px; } #enginebox .hint { color: var(--ld-dim); font-size: .85em; }
 #enginebox .primary { background: #629924; color: #fff; border: 0; padding: 6px 14px; }
-.ceval select.ldengine { margin: 0 6px 0 0; max-width: 11em; } .ceval a.ldmanage { cursor: pointer; margin-right: 8px; }
+/* two lines as on lidraughts: the engine's name, below it the depth and the button to search deeper */
+.ceval select.ldengine { height: 18px; margin: 0 6px 0 0; padding: 0; max-width: 11em; font-size: 12px; line-height: 16px; vertical-align: top; } .ceval a.ldmanage { cursor: pointer; margin-right: 8px; }
+.ceval .engine .info .deeper { cursor: pointer; }
 
 #ceval2 { position: fixed; right: 12px; bottom: 12px; width: 440px; max-height: 38vh; overflow: auto; background: var(--ld-box); color: var(--ld-text); box-shadow: 0 2px 10px rgba(0,0,0,.35); border-radius: 4px; z-index: 50; font-size: 13px; }
 #ceval2 .c2bar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: var(--ld-bar); position: sticky; top: 0; }
@@ -122,3 +124,53 @@ body .isaltai cg-board { background: none; box-shadow: none; }
 body .isaltai square, body .isaltai piece { width: 14.285714%; height: 7.142857%; }
 body .isaltai piece { background-size: cover; }
 body .isaltai fieldnumber { width: 14.285714%; }
+/* Artamonov's checkers: the line below the board with the pieces taken by each side */
+main.analyse.variant-artamonov .analyse__board { margin-bottom: 26px; }
+#ld-taken { position: absolute; left: 0; right: 0; top: 100%; line-height: 26px; text-align: center; font-weight: 700; color: var(--ld-text); }
+/* Turkish draughts: a taken piece leaves the board at once, so nothing of it is shown while the capture goes on */
+.variant-turkish cg-board piece.ghost { opacity: 0 !important; }
+
+/* Frisian draughts on 12x12 and 14x14; src/look.ts adds the picture of the board */
+body .is2d .is144 cg-helper, body .is2d.is144 cg-helper { width: 8.333333%; padding-bottom: 8.333333%; }
+body .is2d .is144 cg-container, body .is2d.is144 cg-container { width: 1200%; height: 1200%; }
+body .is2d .is144 square, body .is2d .is144 piece, body .is2d.is144 square, body .is2d.is144 piece { width: 8.333333%; height: 8.333333%; }
+body .is2d .is144 fieldnumber, body .is2d.is144 fieldnumber { width: 8.333333%; }
+body .is2d .is196 cg-helper, body .is2d.is196 cg-helper { width: 7.142857%; padding-bottom: 7.142857%; }
+body .is2d .is196 cg-container, body .is2d.is196 cg-container { width: 1400%; height: 1400%; }
+body .is2d .is196 square, body .is2d .is196 piece, body .is2d.is196 square, body .is2d.is196 piece { width: 7.142857%; height: 7.142857%; }
+body .is2d .is196 fieldnumber, body .is2d.is196 fieldnumber { width: 7.142857%; }
+/* Live Engine (src/live.ts) */
+body.live-mode .board-only, body.live-mode .study-only, body.live-mode .no-play, body.live-mode .no-live { display: none; }
+body.live-mode { min-height: 0; margin-bottom: 0; overflow: hidden; } body.live-mode .content_box { margin: 0; padding: 0; width: 100%; max-width: none; }
+#live { padding: 8px 16px 0; color: var(--ld-text); }
+#live button, #live select { font: inherit; color: inherit; background: var(--ld-bar); border: 1px solid var(--ld-edge); border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+#live button:disabled { opacity: .45; cursor: default; } #live button.primary, #lvbox .primary { background: #4f7f1b; border-color: #4f7f1b; color: #fff; }
+.lv-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .lv-bar .lv-space { flex: 1; } .lv-bar label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.lv-scores { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 6px 0; min-height: 1.4em; max-height: 4.6em; overflow-y: auto; font-weight: bold; } .lv-elo { margin-left: 10px; color: var(--ld-on); }
+.lv-grid { position: relative; overflow: auto; } .lv-grid.focus { overflow: hidden; } .lv-tile.tiny .lv-eval { display: none; } .lv-empty { text-align: center; color: var(--ld-dim); margin-top: 18vh; font-size: 1.15em; }
+.lv-tile { position: absolute; cursor: pointer; } .lv-tile.big { cursor: default; }
+.lv-player { display: flex; gap: 6px; align-items: center; height: 22px; white-space: nowrap; font-size: 12px; }
+.lv-tile.big .lv-player { font-size: 15px; }
+.lv-player.turn .lv-name { font-weight: bold; } .lv-player .lv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lv-player .lv-eval { color: var(--ld-dim); } .lv-player .lv-time { font-family: monospace; font-size: 1.15em; min-width: 3.6em; text-align: right; }
+.lv-player.turn .lv-time { background: #759900; color: #fff; border-radius: 2px; padding: 0 3px; }
+.lv-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #888; } .lv-dot.white { background: #fff; } .lv-dot.black { background: #222; }
+.lv-frame { position: relative; width: 100%; } .lv-board { position: relative; width: 100%; height: 0; padding-bottom: 100%; } .lv-board .cg-wrap { position: absolute; top: 0; left: 0; width: 100%; height: 100%; } .lv-board cg-board { cursor: inherit; }
+.lv-over { position: absolute; left: 6%; right: 6%; top: 36%; z-index: 9; background: rgba(0,0,0,.76); color: #fff; border-radius: 4px; padding: 8px; text-align: center; font-weight: bold; font-size: 13px; overflow: hidden; }
+.lv-over[hidden], .lv-panel[hidden] { display: none; } .lv-over p { margin: 0 0 4px; } #live .lv-over button { color: #222; background: #eee; }
+.lv-foot { height: 18px; font-size: 11px; color: var(--ld-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 20px; }
+#live .lv-close { position: absolute; right: 0; bottom: 0; border: 0; background: none; padding: 0 4px; line-height: 18px; font-size: 16px; color: var(--ld-dim); }
+.lv-panel { position: absolute; display: flex; flex-direction: column; min-width: 0; }
+.lv-panel h3 { margin: 0; font-size: 1.2em; } .lv-panel .lv-sub { margin: 2px 0 6px; color: var(--ld-dim); }
+.lv-moves { flex: 1; min-height: 40px; overflow-y: auto; display: grid; grid-template-columns: 3em 1fr 1fr; align-content: start; background: var(--ld-box); border: 1px solid var(--ld-line); }
+.lv-moves index { display: block; color: var(--ld-dim); text-align: center; padding: 3px 0; background: var(--ld-bar); } #live .lv-moves button { border: 0; background: none; text-align: left; border-radius: 0; } #live .lv-moves button.book { color: var(--ld-dim); } #live .lv-moves button:hover { background: var(--ld-bar); }
+.lv-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+#lvbox { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 99; display: flex; align-items: center; justify-content: center; }
+#lvbox .box { position: relative; background: var(--ld-box); color: var(--ld-text); padding: 18px 26px; width: 520px; max-width: 96vw; max-height: 96vh; overflow: auto; border-radius: 4px; box-sizing: border-box; }
+#lvbox h2 { margin: 0 0 16px; text-align: center; font-size: 1.6em; } #lvbox [hidden] { display: none !important; }
+#lvbox .pclose { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: inherit; font-size: 1.6em; line-height: 1; padding: 4px 8px; cursor: pointer; }
+#lvbox .pgrid { display: grid; grid-template-columns: 11em 1fr; gap: 9px 14px; align-items: center; } #lvbox .pgrid label { text-align: right; }
+#lvbox select, #lvbox input[type=text], #lvbox button:not(.pclose) { font: inherit; color: inherit; background: var(--ld-bar); border: 1px solid var(--ld-edge); border-radius: 3px; padding: 5px 8px; min-width: 0; box-sizing: border-box; }
+#lvbox select, #lvbox input[type=text] { width: 100%; } #lvbox .prow { display: flex; gap: 10px; } #lvbox .prow button { flex: none; cursor: pointer; }
+#lvbox .hint { color: var(--ld-dim); font-size: .85em; margin: 14px 0 0; text-align: center; } #lvbox .perr { color: var(--ld-bad); margin: 6px 0 0; text-align: center; min-height: 1.4em; }
+#lvbox .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; } #lvbox .row button { padding: 7px 20px; cursor: pointer; } #lvbox button.primary { background: #4f7f1b; color: #fff; } #lvbox button:disabled { opacity: .45; }

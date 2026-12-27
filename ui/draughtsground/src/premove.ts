@@ -1,5 +1,5 @@
 import * as cg from './types'
-import { field2key, movesDown100, movesUp100, movesHorizontal100, movesDown64, movesUp64, movesHorizontal64 } from './util'
+import { field2key, moveTables, isFrisian, isShared } from './util'
 
 export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key: cg.Key, variant?: string): cg.Key[] {
 
@@ -8,13 +8,10 @@ export default function premove(pieces: cg.Pieces, boardSize: cg.BoardSize, key:
 
   if (piece === undefined || isNaN(field)) return new Array<cg.Key>();
 
-  if (boardSize[2]) return []; // no premoves on full boards
+  if (boardSize[2] || isShared(variant)) return []; // no premoves on full boards and where all pieces have one colour
 
-  const frisianVariant = variant && (variant === "frisian" || variant === "frysk"),
-    is100 = boardSize[0] === 10,
-    movesUp = is100 ? movesUp100 : movesUp64,
-    movesDown = is100 ? movesDown100 : movesDown64,
-    movesHorizontal = is100 ? movesHorizontal100 : movesHorizontal64;
+  const frisianVariant = isFrisian(variant),
+    { up: movesUp, down: movesDown, horizontal: movesHorizontal } = moveTables(boardSize[0]);
 
   const dests: cg.Key[] = new Array<cg.Key>();
   switch (piece.role) {

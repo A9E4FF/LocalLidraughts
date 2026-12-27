@@ -24,12 +24,17 @@ export const META: Record<string, { name: string; short: string; gameType: strin
   standard: { name: 'Standard', short: 'STD', gameType: '20', board: '100', dims: [10, 10] },
   brazilian: { name: 'Brazilian', short: 'BRA', gameType: '26', board: '64', dims: [8, 8] },
   frisian: { name: 'Frisian', short: 'FRI', gameType: '40', board: '100', dims: [10, 10] },
+  frisian8: { name: 'Frisian 8x8', short: 'FR8', gameType: '40,W,8,8,N2,0', board: '64', dims: [8, 8] },
+  frisian12: { name: 'Frisian 12x12', short: 'F12', gameType: '40,W,12,12,N2,0', board: '144', dims: [12, 12] },
+  frisian14: { name: 'Frisian 14x14', short: 'F14', gameType: '40,W,14,14,N2,0', board: '196', dims: [14, 14] },
   russian: { name: 'Russian', short: 'RUS', gameType: '25', board: '64', dims: [8, 8] },
   dameo: { name: 'Dameo', short: 'DAM', gameType: '', board: '64', dims: [8, 8, 'dameo'] },
+  turkish: { name: 'Turkish', short: 'TUR', gameType: '30', board: '64', dims: [8, 8, 'turkish'] },
+  artamonov: { name: 'Artamonov', short: 'ART', gameType: '', board: '64', dims: [8, 8] },
   altai: { name: 'Altai', short: 'ALT', gameType: '', board: 'altai', dims: [7, 14, 'altai'] },
 };
-/** 1 = squares are shown as a1 to h8: always in Dameo, on 32 squares when it is chosen under Appearance. */
-export const coordSystem = (key: string, notation: string) => (key === 'dameo' || (notation === 'alg' && META[key].board === '64') ? 1 : 0);
+/** 1 = squares are shown as a1 to h8: always in Dameo and Turkish draughts, on 32 squares when it is chosen under Appearance. */
+export const coordSystem = (key: string, notation: string) => (key === 'dameo' || key === 'turkish' || (notation === 'alg' && META[key].board === '64') ? 1 : 0);
 export const GLYPHS: Record<number, [string, string]> = { 1: ['!', 'Good move'], 2: ['?', 'Mistake'], 3: ['!!', 'Brilliant move'], 4: ['??', 'Blunder'], 5: ['!?', 'Interesting move'], 6: ['?!', 'Dubious move'] };
 
 // ---- stand-in for the lidraughts server ----
@@ -54,19 +59,21 @@ export function captureChoices(p: Position, from: string, to: string): Move[] {
 /** Two characters for the start and end of a move. Where these squares fit several captures, the second and later ones end with a character that no square has. */
 export function idOf(p: Position, m: Move): string {
   const choices = captureChoices(p, k2(m.from), k2(m.to)), rank = choices.length > 1 ? choices.findIndex(x => p.moveKey(x) === p.moveKey(m)) : 0;
-  return toChar[k2(m.from)] + (rank > 0 ? String.fromCharCode(256 + 64 * rank + m.to) : toChar[k2(m.to)]);
+  return toChar[k2(m.from)] + (rank > 0 ? String.fromCharCode(256 + 128 * rank + m.to) : toChar[k2(m.to)]);
 }
 
 export function nodeFor(p: Position, m: Move, ply: number) {
   const child = p.play(m), d = destsFor(child);
-  return { ply, fen: fenOf(child), id: idOf(p, m), uci: uciOf(m), san: p.san(m), dests: d.dests, destsUci: d.destsUci, children: [], tbhit: undefined } as any;
+  return { ply, fen: fenOf(child), id: idOf(p, m), uci: uciOf(m), san: p.san(m), dests: d.dests, destsUci: d.destsUci, children: [], tbhit: undefined, ...drawn(child) } as any;
 }
+/** A side without moves has lost, but Artamonov's checkers can end in a draw then. */
+const drawn = (p: Position) => (p.variant.shared && p.result() === '1/2-1/2' ? { draw: true } : {});
 // ---- Game <-> lidraughts tree ----
 // The UI tells the side to move from the ply number: a game that starts with Black to move starts at ply 1.
 export const startPly = (startFen: string) => (startFen[0] === 'B' ? 1 : 0);
 export function toTree(n: GNode, parent: Position | null, move: Move | undefined, v: any, ply0 = 0): any {
   const pos = Position.fromFen(v, n.fen), d = destsFor(pos);
-  const out: any = { ply: n.ply + ply0, fen: fenOf(pos), id: move && parent ? idOf(parent, move) : '', dests: d.dests, destsUci: d.destsUci, children: [], tbhit: undefined };
+  const out: any = { ply: n.ply + ply0, fen: fenOf(pos), id: move && parent ? idOf(parent, move) : '', dests: d.dests, destsUci: d.destsUci, children: [], tbhit: undefined, ...drawn(pos) };
   if (move && parent) { out.uci = uciOf(move); out.san = parent.san(move); }
   if (n.comment) out.comments = [{ id: 'c' + n.ply, by: 'you', text: n.comment }];
   const gl = n.nags.filter(x => GLYPHS[x]).map(x => ({ id: x, symbol: GLYPHS[x][0], name: GLYPHS[x][1] }));
