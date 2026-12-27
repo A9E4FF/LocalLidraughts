@@ -16,8 +16,8 @@ export const SYMBOL: Record<Judgement, string> = { brilliant: '!!', good: '!', i
 export const COLOR: Record<Judgement, string> = { brilliant: '#1baca6', good: '#5aa13a', inaccuracy: '#56b4e9', mistake: '#e69d00', blunder: '#df5353' };
 
 export const winPct = (ms: number, k = WIN_K) => 100 / (1 + Math.exp(-k * Math.max(-30, Math.min(30, ms))));
-/** Our engines for Dameo and Altai draughts know what a man more means for the result: much less than elsewhere, least in Altai draughts. */
-export const winK = (variant: string) => (variant === 'dameo' ? 1.2 : variant === 'altai' ? 0.3 : WIN_K);
+/** Our own engines for these games know what a man more means for the result: much less than elsewhere, least in Altai draughts. */
+export const winK = (variant: string) => ({ dameo: 1.2, altai: 0.3, turkish: 1.3, artamonov: 2.2, frisian8: 4.7, frisian12: 1.05, frisian14: 0.5 }[variant] || WIN_K);
 /** Scores count up to this many men. */
 export const mostMen = (variant: string) => (variant === 'altai' ? 25 : 10);
 
@@ -64,12 +64,17 @@ export function pieceCount(fen: string): [number, number] {
 //   none  counting alone finds the move: an even exchange that saves a piece, a plain two for one, the obvious capture
 
 const worth = (c: string) => (c === 'W' || c === 'B' ? 3 : 1);
-function material(p: Position): number { let n = 0; for (const c of p.board) if (c) n += (colorOf(c) === p.turn ? 1 : -1) * worth(c); return n; }
+export function material(p: Position): number {
+  if (p.variant.shared) return p.turn === 'w' ? p.taken.w - p.taken.b : p.taken.b - p.taken.w; // all pieces are common property
+  let n = 0; for (const c of p.board) if (c) n += (colorOf(c) === p.turn ? 1 : -1) * worth(c); return n; }
+
+/** The side to move has no move: 1 = it has lost, -1 = it has won, 0 = a draw (the last two in Artamonov's checkers only). */
+function lostBy(p: Position): number { const w = p.winner(); return !w ? 0 : w === p.turn ? -1 : 1; }
 
 /** Material of the side to move after all captures that follow at once. */
-function settle(p: Position, left = 10): number {
+export function settle(p: Position, left = p.variant.shared ? 4 : 10): number { // Artamonov's checkers has captures without end
   const legal = p.legalMoves();
-  if (!legal.length) return -99; // the side to move has lost
+  if (!legal.length) return -99 * lostBy(p);
   const caps = legal.filter(m => m.captured.length);
   if (!left || !caps.length) return material(p);
   let best = caps.length < legal.length ? material(p) : -Infinity; // in Altai draughts a capture can be declined now and then
@@ -139,7 +144,7 @@ export function record(variant: string, fen: string, lines: Line[], depth: numbe
 export function lookup(variant: string, fen: string, pos: Position): Ev | undefined {
   const e = cache.get(ckey(variant, fen));
   if (e) return e;
-  if (!pos.legalMoves().length) return { best: -100, depth: 99, n: 0 }; // side to move has lost
+  if (!pos.legalMoves().length) return { best: -100 * lostBy(pos), depth: 99, n: 0 };
   return undefined;
 }
 

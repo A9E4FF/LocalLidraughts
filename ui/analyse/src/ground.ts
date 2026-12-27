@@ -1,3 +1,4 @@
+import { isFrisian } from 'draughtsground/util';
 import { h } from 'snabbdom'
 import { VNode } from 'snabbdom/vnode'
 import { Draughtsground } from 'draughtsground';
@@ -82,7 +83,7 @@ export function makeConfig(ctrl: AnalyseCtrl): CgConfig {
     },
     highlight: {
       lastMove: pref.highlight,
-      kingMoves: pref.showKingMoves && (d.game.variant.key === 'frisian' || d.game.variant.key === 'frysk')
+      kingMoves: pref.showKingMoves && isFrisian(d.game.variant.key)
     },
     animation: {
       duration: pref.animationDuration

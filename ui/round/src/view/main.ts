@@ -11,6 +11,7 @@ import { render as keyboardMove } from '../keyboardMove';
 import RoundController from '../ctrl';
 import * as cg from 'draughtsground/types';
 import { Position } from '../interfaces';
+import { takenOf } from 'draughtsground/fen';
 
 function renderMaterial(material: cg.MaterialDiffSide, score: number, position: Position) {
   const children: VNode[] = [];
@@ -51,6 +52,11 @@ export function main(ctrl: RoundController): VNode {
     let pieces = cgState ? cgState.pieces : fenRead(plyStep(ctrl.data, ctrl.ply).fen);
     material = util.getMaterialDiff(pieces);
     score = util.getScore(pieces) * (bottomColor === 'white' ? 1 : -1);
+    const taken = takenOf(plyStep(ctrl.data, ctrl.ply).fen); // Artamonov's checkers: what each side has taken
+    if (taken) {
+      material = { white: { man: taken[0] }, black: { man: taken[1] } } as any;
+      score = (taken[0] - taken[1]) * (bottomColor === 'white' ? 1 : -1);
+    }
   } else material = emptyMaterialDiff;
 
   return ctrl.nvui ? ctrl.nvui.render(ctrl) : h('div.round__app.variant-' + d.game.variant.key + '.is' + ctrl.data.game.variant.board.key, {

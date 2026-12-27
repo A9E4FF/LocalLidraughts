@@ -28,10 +28,12 @@ export class Study {
     return ch;
   }
   addBlank(variant: VariantKey, name?: string): Chapter { return this.add(new Game(VARIANTS[variant]), name || 'Chapter ' + (this.chapters.length + 1)); }
-  addFromPdn(text: string): Chapter[] {
+  /** Every game that can be read becomes a chapter; `problems` says what was left out or not read to its end. */
+  addFromPdn(text: string, problems: string[] = []): Chapter[] {
     const out: Chapter[] = [];
     for (const part of splitGames(text)) {
-      const g = parsePdn(part);
+      let g: Game;
+      try { g = parsePdn(part, problems); } catch (e: any) { problems.push('A game was left out: ' + (e && e.message || e)); continue; }
       const ch = this.add(g);
       ch.path = [];
       out.push(ch);

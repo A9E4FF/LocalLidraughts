@@ -1,2 +1,12 @@
 node_modules/
 dist/
+tactics/target/
+engines/*/target/
+engines/*/bin/
+*.exe
+*.dat
+*.zip
+*.tgz
+# the signing key of the Android app must never be committed
+*.p12
+key.txt

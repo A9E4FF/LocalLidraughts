@@ -107,6 +107,11 @@ class HubEngine {
       this._send('hub');
       await Promise.race([hello.promise, timeout(15000, 'engine handshake')]);
       for (const [k, v] of Object.entries(this.cfg.params || {})) this._send('set-param name=' + k + ' value=' + q(String(v)));
+      // cfg.most: upper limits for numbers the engine declares, such as the size of its tables
+      for (const [k, max] of Object.entries(this.cfg.most || {})) {
+        const have = +((this.cfg.params || {})[k] ?? (this.params[k] || {}).value);
+        if (this.params[k] && have > max) this._send('set-param name=' + k + ' value=' + max);
+      }
       this._send('init');
       await Promise.race([ready.promise, timeout(60000, 'engine init (ready)')]);
     })();

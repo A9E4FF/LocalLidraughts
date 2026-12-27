@@ -1,5 +1,6 @@
 // A game against an engine without any window: moves, clocks, takebacks, the end of the game (draw rules as in lidraughts) and how
 // long the engine pretends to think. src/roundsrv.ts connects it to the lidraughts game screen.
+import { turkishDrawn } from './turkish';
 import { Position, VARIANTS, VariantKey, Move, Color, colorOf } from './rules';
 
 export type Think = 'none' | 'short' | 'normal' | 'long';
@@ -37,7 +38,7 @@ const onLong = (p: Position, c?: Color) => { // pieces on the long diagonal a1-h
 };
 /** `line`: positions since the last move that cannot be taken back, `limit`: half-moves after which the game is drawn. */
 interface Drawing { line: string[]; limit: number; diagonal: Times }
-const keyOf = (p: Position) => p.fen().replace(/:[KA][^:]*$/, '');
+const keyOf = (p: Position) => p.fen().replace(/:[KA][^:]*$/, '').replace(/,\d+$/, p.variant.shared ? '' : '$&'); // without counters
 
 export function drawingAfter(before: Position, m: Move, after: Position, d: Drawing): Drawing {
   const key = keyOf(after), w = count(after, 'w'), b = count(after, 'b'), all = w.pieces + b.pieces, me = before.turn, capture = m.captured.length > 0;
@@ -50,6 +51,11 @@ export function drawingAfter(before: Position, m: Move, after: Position, d: Draw
     if (w.pieces === 1 && b.pieces === 1 && w.kings + b.kings === 2) return next(4, capture || promotes);
     return next(50, capture || !byKing);
   }
+  if (after.variant.full === 'turkish') { // TUDAF: one piece each. The federation leaves games without progress to the referee: 50 moves each is our choice
+    const forward = !byKing && after.geo.row[m.from] !== after.geo.row[m.to]; // sideways moves of men can be taken back
+    return next(turkishDrawn(after) ? 0 : 100, capture || forward);
+  }
+  if (after.variant.shared) return next(Infinity, capture); // the board says itself when it is over, see artamonov.ts
   if (after.variant.full === 'altai') // the user's ruleset: two biys, or 52 half-moves without a capture
     return next(all === 2 && after.board.filter(c => c.length > 1).length === 2 ? 0 : 52, capture);
   if (after.variant.frisian) {
@@ -105,9 +111,9 @@ export class PlayGame {
   get playing() { return this.status === 'started'; }
   /** The clocks start once both sides have moved, as in lidraughts. */
   get clockRuns() { return !!this.setup.clock && this.playing && this.plies >= 2; }
+  private get repeated() { const l = this.drawing[this.drawing.length - 1].line; return l.filter(k => k === l[l.length - 1]).length >= 3; }
   get threefold() {
-    const l = this.drawing[this.drawing.length - 1].line;
-    return this.playing && !this.pos.variant.frisian && this.pos.variant.key !== 'altai' && l.filter(k => k === l[l.length - 1]).length >= 3;
+    return this.playing && !this.pos.variant.frisian && this.pos.variant.key !== 'altai' && this.repeated;
   }
 
   /** Play a move that took `ms`. Returns false when the time ran out first. */
@@ -118,7 +124,11 @@ export class PlayGame {
       t[c] = t[c] - ms + this.setup.clock!.increment * 1000;
     }
     this.push(m, t);
-    if (!this.pos.legalMoves().length) this.end('mate', c);
+    const shared = this.pos.variant.shared, ends = shared || this.pos.variant.full === 'turkish';
+    if (!this.pos.legalMoves().length) { const w = this.pos.winner(); this.end(w ? 'mate' : 'draw', w); }
+    // Turkish draughts: the same position for the third time is a draw without a claim. Artamonov's checkers has no rule for that; so that a
+    // game cannot go on for ever, whoever has taken more wins then as well (our choice)
+    else if (ends && this.repeated) { const w = shared ? this.pos.winner() : undefined; this.end(w ? 'mate' : 'draw', w); }
     else { const d = this.drawing[this.drawing.length - 1]; if (d.line.length - 1 >= d.limit) this.end('draw'); }
     return true;
   }

@@ -3,11 +3,19 @@ import { isFull, fullPos, fullField } from './full';
 
 export const colors: cg.Color[] = ['white', 'black'];
 
-export const allKeys: cg.Key[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64'];
+export const allKeys: cg.Key[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64',
+  '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98'];
 export const algebraicKeys: string[] = ['b8', 'd8', 'f8', 'h8', 'a7', 'c7', 'e7', 'g7', 'b6', 'd6', 'f6', 'h6', 'a5', 'c5', 'e5', 'g5', 'b4', 'd4', 'f4', 'h4', 'a3', 'c3', 'e3', 'g3', 'b2', 'd2', 'f2', 'h2', 'a1', 'c1', 'e1', 'g1'];
 export const san2alg : { [key: string]: string } = { '1':'b8', '2':'d8', '3':'f8', '4':'h8', '5':'a7', '6':'c7', '7':'e7', '8':'g7', '9':'b6', '10':'d6', '11':'f6', '12':'h6', '13':'a5', '14':'c5', '15':'e5', '16':'g5', '17':'b4', '18':'d4', '19':'f4', '20':'h4', '21':'a3', '22':'c3', '23':'e3', '24':'g3', '25':'b2', '26':'d2', '27':'f2', '28':'h2', '29':'a1', '30':'c1', '31':'e1', '32':'g1' };
 export const ranks = ['1', '2', '3', '4', '5', '6', '7', '8'], ranksRev = ['8', '7', '6', '5', '4', '3', '2', '1'];
 export const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], filesRev = ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
+
+/** Frisian draughts on any board: 10x10, 8x8, 12x12 and 14x14, and frysk. */
+export const isFrisian = (variant?: string) => !!variant && /^(frisian\d*|frysk)$/.test(variant);
+/** Artamonov's checkers: all pieces have one colour and belong to the side to move. */
+export const isShared = (variant?: string) => variant === 'artamonov';
+/** Variants in which a man that reaches the last row during a capture goes on as a king. */
+export const crownsInPassing = (variant?: string) => variant === 'russian' || variant === 'altai' || variant === 'artamonov';
 
 export const pos2key = (pos: cg.Pos, s: cg.BoardSize) => isFull(s) ? allKeys[(fullField(pos, s) || 0) - 1] : allKeys[pos[0] + (s[0] / 2) * (pos[1] - 1) - 1];
 export const field2key = (n: number) => n < 10 ? ('0' + n.toString()) as cg.Key : n.toString() as cg.Key;
@@ -398,3 +406,22 @@ export const movesHorizontal64: number[][] = [
   [30, 32],
   [31, -1]
 ];
+
+export interface MoveTables { up: number[][]; down: number[][]; horizontal: number[][] }
+const tables: { [size: number]: MoveTables } = {
+  8: { up: movesUp64, down: movesDown64, horizontal: movesHorizontal64 },
+  10: { up: movesUp100, down: movesDown100, horizontal: movesHorizontal100 }
+};
+/** Neighbours of every field, -1 where there is none: diagonally left and right and two rows further, for 8x8 and 10x10 as above, for larger boards worked out. */
+export function moveTables(size: number): MoveTables {
+  if (tables[size]) return tables[size];
+  const half = size / 2, t: MoveTables = tables[size] = { up: [[-1, -1, -1]], down: [[-1, -1, -1]], horizontal: [[-1, -1]] };
+  const at = (row: number, x: number) => row < 0 || row >= size || x < 0 || x >= size ? -1 : row * half + (x >> 1) + 1;
+  for (let f = 0; f < half * size; f++) {
+    const row = Math.floor(f / half), x = 2 * (f % half) + (row % 2 ? 0 : 1);
+    t.up.push([at(row - 1, x - 1), at(row - 1, x + 1), at(row - 2, x)]);
+    t.down.push([at(row + 1, x - 1), at(row + 1, x + 1), at(row + 2, x)]);
+    t.horizontal.push([at(row, x - 2), at(row, x + 2)]);
+  }
+  return t;
+}

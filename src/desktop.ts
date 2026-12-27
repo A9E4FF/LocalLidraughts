@@ -1,15 +1,17 @@
 import { start } from '../ui/analyse/src/main';
-import { Position, VARIANTS, Move } from '../core/rules';
+import { Position, VARIANTS, Move, named } from '../core/rules';
 import piotr from '../ui/draughts/src/piotr';
 import { hubPos, hubMove, moveFromHub } from '../core/analysis';
 import { parsePdn, writePdn, splitGames } from '../core/pdn';
 import { install as installJudge } from './judge_port';
 import { install as installReport } from './report';
+import { install as installTactics } from './tactics';
 import { StudyServer } from './studysrv';
 import { Study, studyToJson, studyFromJson, studyToPdn, serializeGame, deserializeGame } from '../core/study';
 import { mountSecond } from './second';
 import { openLook, watchSystemTheme } from './lookui';
 import { openSetup, startPlay } from './playui';
+import { startLive, LiveScreen } from './live';
 import { RoundServer, keptGame, toAnalysis } from './roundsrv';
 import { san2alg } from 'draughts';
 import { algebraicName } from 'draughtsground/full';
@@ -24,6 +26,7 @@ let headers: Record<string, string> = {};
 let analyse: any;
 let server: StudyServer | null = null;   // set in study mode
 let playing: RoundServer | null = null;  // set in play mode
+let live: LiveScreen | null = null;     // set in Live Engine mode
 let studyPath: string | null = null;     // file the study was opened from / saved to
 const vk = () => (playing ? playing.game.setup.variant : server ? server.variantKey() : variantKey);
 const variant = () => (VARIANTS as any)[vk()];
@@ -130,12 +133,12 @@ window.ldHubMoves = (initialFen: string, ucis: string[]) => {
     return out;
   } catch { return null; }
 };
-window.ldHubPos = (fen: string) => { const v = variant(); return v.full ? hubPos(Position.fromFen(v, strip(fen))) : null; }; // the boards the lidraughts code does not know
+window.ldHubPos = (fen: string) => { const v = variant(); return v.full || v.shared || v.size > 10 ? hubPos(Position.fromFen(v, strip(fen))) : null; }; // the boards the lidraughts code does not know
 // landing squares of a capture in Hub notation
 window.ldCapturePath = (fen: string, text: string) => { const m = moveFromHub(Position.fromFen(variant(), strip(fen)), text); return m ? m.path : null; };
 // moves in a text the way the squares are shown now (8x8 boards can show a1-h8)
 window.ldAlg = (text: string) => analyse && analyse.ctrl && analyse.ctrl.isAlgebraic()
-  ? text.replace(/\b\d{1,2}(?:-\d{1,2}|(?:x\d{1,2})+)\b/g, vk() === 'dameo' ? s => s.replace(/\d+/g, n => algebraicName(+n)) : san2alg) : text;
+  ? text.replace(/\b\d{1,2}(?:-\d{1,2}|(?:x\d{1,2})+)\b/g, named(variant()) ? s => s.replace(/\d+/g, n => algebraicName(+n)) : san2alg) : text;
 window.ldOpenFen = (fen: string) => { if (fen.trim()) openText(fen); };
 window.ldEngineManage = () => manageEngines();
 window.ldPlayers = () => { // names for the game report
@@ -205,7 +208,7 @@ function startAnalyse(data: any, studyData: any) {
   opts.$side = $([]); opts.$underboard = $([]);
   analyse = start(opts);
   window.analyse = analyse;
-  try { installReport(analyse); installJudge(analyse); analyse.ctrl.redraw(); } catch (e) { console.log('judge install failed', e); }
+  try { installReport(analyse); installJudge(analyse); installTactics(analyse); analyse.ctrl.redraw(); } catch (e) { console.log('judge install failed', e); }
 }
 // ---- play against an engine ----
 function openPlay() { // the button: back to the running game, or a new one
@@ -229,6 +232,17 @@ async function bootPlay() {
     choose: async (title, text, options) => +(await ask(title, text, options.map((o, i) => [String(i), o] as [string, string]))),
     analysis: ply => { playing!.save(true); const a = toAnalysis(playing!.game, ply); storeBoard(a.game, a.orientation, a.path); handedOver = true; localStorage.setItem('ld.mode', 'board'); location.reload(); },
     study: { added: gameInStudy, add: addGameToStudy, open: openGameInStudy },
+  });
+}
+// ---- games between engines ----
+function bootLive() {
+  document.body.setAttribute('style', '--zoom:' + (localStorage.getItem('ld.zoom') || '100'));
+  live = startLive({
+    engines: forVariant, manageEngines, ask, toast,
+    current: () => { try { return JSON.parse(localStorage.getItem('ld.liveFrom') || '') as { variant: string; fen: string }; } catch { return { variant: 'standard', fen: '' }; } },
+    analyse: (game, orientation, path) => { storeBoard(game, orientation, path); handedOver = true; localStorage.setItem('ld.mode', 'board'); location.reload(); },
+    savePdn: (name, text) => window.api.savePdn(name, text),
+    saveStudy: (name, text) => window.api.saveStudy(name, text, null),
   });
 }
 // ---- a finished game as a chapter of the study in use ----
@@ -358,7 +372,9 @@ function go(game: Game, problems: string[] = []) {
   storeBoard(game, 'white', ''); handedOver = true; location.reload();
 }
 function openText(text: string) {
-  const problems: string[] = [], n = splitGames(text).length, game = parseAny(text, problems);
+  const problems: string[] = [], n = splitGames(text).length;
+  let game: Game;
+  try { game = parseAny(text, problems); } catch (e: any) { toast(e && e.message || String(e)); return; }
   if (n > 1) problems.unshift('The file has ' + n + ' games; the first one was opened.');
   go(game, problems);
 }
@@ -454,11 +470,14 @@ async function openStudyFile(text: string, path: string | null) {
 }
 function wire() {
   document.body.classList.toggle('study-mode', !!server);
-  $q('tb-mode').textContent = server || playing ? 'Analysis board' : 'Studies';
+  $q('tb-live').hidden = !!live; $q('tb-live').onclick = () => {
+    localStorage.setItem('ld.liveFrom', JSON.stringify({ variant: vk(), fen: strip(playing ? fenOf(playing.game.pos) : analyse ? analyse.ctrl.node.fen : '') }));
+    saveOpen(); handedOver = true; localStorage.setItem('ld.mode', 'live'); location.reload(); };
+  $q('tb-mode').textContent = server || playing || live ? 'Analysis board' : 'Studies';
   $q('tb-play').textContent = playing ? 'New game…' : 'Play'; $q('tb-play').onclick = playing ? newPlay : openPlay;
   $q('tb-mode').onclick = () => {
     saveOpen(); handedOver = true;
-    if (server || playing) { localStorage.setItem('ld.mode', 'board'); location.reload(); return; }
+    if (server || playing || live) { localStorage.setItem('ld.mode', 'board'); location.reload(); return; }
     localStorage.setItem('ld.mode', 'study');
     if (!localStorage.getItem('ld.study')) { const st = new Study(); st.addBlank('standard', 'Chapter 1'); localStorage.setItem('ld.study', studyToJson(st)); }
     location.reload();
@@ -476,7 +495,7 @@ function wire() {
   $q('tb-look').onclick = () => openLook(reloadApp); watchSystemTheme();
   $q('tb-engines').onclick = () => manageEngines();
   $q('tb-lidraughts').onclick = () => openLidraughts({ splitGames, importGames: importFromLidraughts });
-  if (!playing) mountSecond(() => engineCfgs, () => { const e = window.ldEngine(vk()); return { ctrl: analyse.ctrl, variantKey: vk(), strip, mainEngineId: e && e.id }; });
+  if (!playing && !live) mountSecond(() => engineCfgs, () => { const e = window.ldEngine(vk()); return { ctrl: analyse.ctrl, variantKey: vk(), strip, mainEngineId: e && e.id }; });
   $q('modalcancel').onclick = () => { $q('modal').style.display = 'none'; };
 }
 const sel0 = () => document.getElementById('varsel') as any;
@@ -489,7 +508,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (localStorage.getItem('ld.mode') === 'study' && localStorage.getItem('ld.study')) {
     try { bootStudy(studyFromJson(localStorage.getItem('ld.study')!)); } catch (e: any) { console.log('START ERROR', e && e.stack || e); localStorage.setItem('ld.mode', 'board'); }
   }
-  if (!server && !playing) {
+  if (localStorage.getItem('ld.mode') === 'live') {
+    try { bootLive(); } catch (e: any) { console.log('START ERROR', e && e.stack || e); localStorage.setItem('ld.mode', 'board'); localStorage.removeItem('ld.live'); handedOver = true; location.reload(); return; }
+  }
+  if (!server && !playing && !live) {
     let game = new Game(VARIANTS.standard), orientation = 'white', path = '';
     try {
       const kept = JSON.parse(localStorage.getItem('ld.board') || 'null');

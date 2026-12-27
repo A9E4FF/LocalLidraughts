@@ -177,6 +177,7 @@ function controls(ctrl: AnalyseCtrl) {
         else if (action === 'explorer') ctrl.toggleExplorer();
         else if (action === 'practice') ctrl.togglePractice();
         else if (action === 'report') (window as any).ldReport.toggle();
+        else if (action === 'tactics') (window as any).ldTactics.toggle();
         else if (action === 'menu') {
           ctrl.actionMenu.toggle();
           if (ctrl.study && ctrl.study.multiBoardMenu)
@@ -248,7 +249,11 @@ function controls(ctrl: AnalyseCtrl) {
           (window as any).ldReport && ctrl.showComputer() && !ctrl.isGamebook() ? h('button.fbt.ldreport', {
             attrs: { title: 'Game report (r)', 'data-act': 'report' },
             class: { hidden: menuIsOpen, active: (window as any).ldReport.shown() }
-          }, [h('span.ldbars', { attrs: { 'data-act': 'report' } }, [1, 2, 3].map(_ => h('i', { attrs: { 'data-act': 'report' } })))]) : null
+          }, [h('span.ldbars', { attrs: { 'data-act': 'report' } }, [1, 2, 3].map(_ => h('i', { attrs: { 'data-act': 'report' } })))]) : null,
+          (window as any).ldTactics && (window as any).ldTactics.possible() ? h('button.fbt.ldtactics', {
+            attrs: { title: 'Tactics finder (t)', 'data-act': 'tactics' },
+            class: { hidden: menuIsOpen, active: (window as any).ldTactics.shown() }
+          }, [h('svg', { attrs: { viewBox: '0 0 10 16' } }, [h('path', { attrs: { d: 'M6.5 0 0 9h4L3 16l7-10H6z' } })])]) : null
         ]),
       h('div.jumps', [
         jumpButton('W', 'first', canJumpPrev),
@@ -360,6 +365,7 @@ export default function(ctrl: AnalyseCtrl): VNode {
         (multiBoardMenu && multiBoardMenuIsOpen) ? [multiBoardMenu.view(ctrl.study)] : [
           cevalView.renderCeval(ctrl),
           showCevalPvs ? cevalView.renderPvs(ctrl) : null,
+          (window as any).ldTactics ? (window as any).ldTactics.view() : null,
           renderAnalyse(ctrl, concealOf),
           gamebookEditView || forkView(ctrl, concealOf),
           retroView(ctrl) || practiceView(ctrl) || explorerView(ctrl) || ((window as any).ldReport ? (window as any).ldReport.view() : null)

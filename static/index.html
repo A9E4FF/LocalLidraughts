@@ -7,11 +7,11 @@
 <script>ldLookBody();</script>
 <div id="tbar">
   <b>Lidraughts Desktop</b>
-  <button id="tb-mode">Studies</button><button id="tb-play">Play</button>
-  <select id="varsel" class="board-only"><option value="standard">International</option><option value="brazilian">Brazilian</option><option value="frisian">Frisian</option><option value="russian">Russian</option><option value="dameo">Dameo</option><option value="altai">Altai draughts</option></select>
+  <button id="tb-mode">Studies</button><button id="tb-play">Play</button><button id="tb-live">Live Engine</button>
+  <select id="varsel" class="board-only"><option value="standard">International</option><option value="brazilian">Brazilian</option><option value="frisian">Frisian</option><option value="frisian8">Frisian 8x8</option><option value="frisian12">Frisian 12x12</option><option value="frisian14">Frisian 14x14</option><option value="russian">Russian</option><option value="dameo">Dameo</option><option value="altai">Altai draughts</option><option value="turkish">Turkish draughts</option><option value="artamonov">Artamonov’s checkers</option></select>
   <button id="tb-new" class="board-only">New board</button><button id="tb-open" class="board-only">Open PDN…</button><button id="tb-paste" class="board-only">Paste PDN / FEN…</button><button id="tb-save" class="board-only">Save PDN…</button>
   <button id="tb-newstudy" class="study-only">New study</button><button id="tb-openstudy" class="study-only">Open study…</button><button id="tb-savestudy" class="study-only">Save study</button><button id="tb-saveasstudy" class="study-only">Save study as…</button><button id="tb-exportstudy" class="study-only">Export PDN…</button>
-  <button id="tb-lidraughts">Lidraughts…</button><button id="tb-engines">Engines…</button><button id="tb-second" class="no-play">Second engine</button><button id="tb-look">Appearance…</button>
+  <button id="tb-lidraughts" class="no-live">Lidraughts…</button><button id="tb-engines">Engines…</button><button id="tb-second" class="no-play">Second engine</button><button id="tb-look">Appearance…</button>
 </div>
 <div class="content_box is2d"><main class="analyse"><aside class="analyse__side"></aside><div class="analyse__board main-board"></div><div class="analyse__tools"></div><div class="analyse__controls"></div></main></div>
 <div id="ceval2" style="display:none"><div class="c2bar"><select id="c2eng"></select><label>Depth <input id="c2depth" type="number" min="4" max="40" value="16"></label><label>Lines <select id="c2lines"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label><input id="c2on" type="checkbox"> on</label><button id="c2close">×</button></div><div id="c2out"></div></div>

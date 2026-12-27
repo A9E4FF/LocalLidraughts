@@ -2,6 +2,7 @@
 // The rules, clocks and thinking times are in core/play.ts; the engine answers through the Electron main process.
 import { PlayGame, Kept, Setup, searchLimit, thinkingTime } from '../core/play';
 import { Position, Move, Color, VARIANTS, VariantKey, colorOf } from '../core/rules';
+import { artamonovFen } from '../core/artamonov';
 import { Game } from '../core/tree';
 import { hubPos, hubMove, moveFromHub } from '../core/analysis';
 import { getLook } from './look';
@@ -19,17 +20,17 @@ export const fullFen = (v: VariantKey, fen: string) => Position.fromFen(VARIANTS
 export const timeControl = (s: Setup) => (s.clock ? s.clock.initial + '+' + s.clock.increment : '-');
 
 /** The board in the middle of a capture: pieces already taken stay as shadows until the move is complete, as on lidraughts. */
-function ghostFen(p: Position, m: Move, steps: number): string {
+export function ghostFen(p: Position, m: Move, steps: number): string {
   const out: Record<string, [number, string][]> = { w: [], b: [] }, taken = m.captured.slice(0, steps), at = m.path[steps - 1];
   p.board.forEach((c, s) => {
-    if (!c || s === m.from) return;
+    if (!c || s === m.from || s === at) return; // `at`: in Turkish draughts the way can lead over a square where a piece was taken
     const king = c === 'W' || c === 'B';
     out[colorOf(c)].push([s, taken.includes(s) ? (king ? 'P' : 'G') : king ? 'K' : c.length > 1 ? 'Y' : '']);
   });
-  const me = p.board[m.from], crowned = (!!p.variant.russian || p.variant.full === 'altai') && p.crowns({ ...m, to: at, path: m.path.slice(0, steps) });
+  const me = p.board[m.from], crowned = (!!p.variant.russian || !!p.variant.shared || p.variant.full === 'altai') && p.crowns({ ...m, to: at, path: m.path.slice(0, steps) });
   out[colorOf(me)].push([at, me === 'W' || me === 'B' || crowned ? 'K' : me.length > 1 ? 'Y' : '']);
   const list = (c: string) => out[c].sort((a, b) => a[0] - b[0]).map(([s, k]) => k + s).join(',');
-  return p.turn.toUpperCase() + ':W' + list('w') + ':B' + list('b') + ':H0:F1';
+  return p.turn.toUpperCase() + ':W' + list('w') + ':B' + list('b') + (p.variant.shared ? artamonovFen(p.taken) : '') + ':H0:F1';
 }
 
 export interface Hooks {

@@ -350,7 +350,7 @@ export default class RoundController {
       }
       this.draughtsground.set({
         // Altai draughts: the board can take a move for a capture when both are possible, so it is told what is on it
-        ...(d.game.variant.board.size[2] ? { fen: o.fen } : {}),
+        ...(d.game.variant.board.size[2] || d.game.variant.key === 'artamonov' ? { fen: o.fen } : {}),
         turnColor: d.game.player,
         movable: {
           dests: playing ? util.parsePossibleMoves(d.possibleMoves) : {}

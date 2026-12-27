@@ -32,6 +32,7 @@ import { getCompChild, nextGlyphSymbol } from './nodeFinder';
 import * as speech from './speech';
 import { AnalyseOpts, AnalyseData, ServerEvalData, Key, DgDests, JustCaptured, NvuiPlugin, Redraw } from './interfaces';
 import GamebookPlayCtrl from './study/gamebook/gamebookPlayCtrl';
+import { isFrisian } from 'draughtsground/util';
 import { calcDests, key2id } from './study/gamebook/gamebookEmbed';
 import { ctrl as treeViewCtrl, TreeView, findCurrentPath } from './treeView/treeView';
 
@@ -1118,11 +1119,11 @@ export default class AnalyseCtrl {
     const pieceCount = util.pieceCount(this.node.fen)
     if (pieceCount <= 5) {
       if (v === 'antidraughts') return baseDepth + 2
-      else if (v === 'frisian' || v === 'frysk') return baseDepth + 8
+      else if (isFrisian(v)) return baseDepth + 8
       return baseDepth + 5
     } else if (pieceCount <= 10) {
       if (v === 'antidraughts') return baseDepth + 1
-      else if (v === 'frisian' || v === 'frysk') return baseDepth + 5
+      else if (isFrisian(v)) return baseDepth + 5
       return baseDepth + 3
     }
     return baseDepth

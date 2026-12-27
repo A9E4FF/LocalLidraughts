@@ -69,8 +69,9 @@ export function mountStudy(host: Host): StudyApi {
     if (!res) return;
     stash();
     const before = study.chapters.length;
-    const chs = study.addFromPdn(res.text);
-    say(`Added ${study.chapters.length - before} chapter(s) from ${res.path}`);
+    const problems: string[] = [];
+    const chs = study.addFromPdn(res.text, problems);
+    say(`Added ${study.chapters.length - before} chapter(s) from ${res.path}` + (problems.length ? `. ${problems[0]}` + (problems.length > 1 ? ` (and ${problems.length - 1} more)` : '') : ''));
     addAndShow(chs);
   };
 
@@ -88,7 +89,7 @@ export function mountStudy(host: Host): StudyApi {
       if (/^[WB]:/.test(t) && t.indexOf('[') < 0) {
         const g = new Game(VARIANTS[host.selectedVariant()], t);
         chs = [study.add(g, 'Position ' + (study.chapters.length + 1))];
-      } else chs = study.addFromPdn(t);
+      } else { const problems: string[] = []; chs = study.addFromPdn(t, problems); if (problems.length) say(problems[0]); }
       modal.style.display = 'none';
       addAndShow(chs);
     }, 'on');

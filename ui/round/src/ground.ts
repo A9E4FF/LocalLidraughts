@@ -1,3 +1,4 @@
+import { isFrisian } from 'draughtsground/util';
 import { h } from 'snabbdom'
 import { Draughtsground } from 'draughtsground';
 import * as cg from 'draughtsground/types';
@@ -28,7 +29,7 @@ export function makeConfig(ctrl: RoundController): Config {
     addPieceZIndex: ctrl.data.pref.is3d,
     highlight: {
       lastMove: data.pref.highlight,
-      kingMoves: !noAssistance && data.pref.showKingMoves && (data.game.variant.key === 'frisian' || data.game.variant.key === 'frysk')
+      kingMoves: !noAssistance && data.pref.showKingMoves && isFrisian(data.game.variant.key)
     },
     events: {
       move: hooks.onMove,

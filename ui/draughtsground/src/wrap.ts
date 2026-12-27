@@ -3,7 +3,7 @@ import { colors, translateAway, translateAbs, posToTranslateAbs, key2pos, create
 import { ranksRev as allRanks, files as allFiles } from './util'
 import { createElement as createSVG } from './svg'
 import { boardFields } from './board'
-import { isFull, algebraicName } from './full'
+import { isFull, isNamed, algebraicName } from './full'
 import { Elements, FieldNumber } from './types'
 
 export default function wrap(element: HTMLElement, s: State, relative: boolean): Elements {
@@ -93,7 +93,7 @@ function renderFieldnumbers(element: HTMLElement, s: State, bounds: ClientRect) 
     const field = createEl('fieldnumber', 'black') as FieldNumber, 
       san = f.toString(),
       k = allKeys[f - 1];
-    field.textContent = s.boardSize[2] === 'dameo' ? algebraicName(f) : s.coordSystem === 1 && !isFull(s.boardSize) ? san2alg[san] : san;
+    field.textContent = isNamed(s.boardSize[2]) ? algebraicName(f) : s.coordSystem === 1 && !isFull(s.boardSize) ? san2alg[san] : san;
     field.cgKey = k;
     const coords = posToTranslateAbs(bounds, s.boardSize)(key2pos(k, s.boardSize), asWhite, 0);
     translateAbs(field, [coords['0'], coords['1']]);

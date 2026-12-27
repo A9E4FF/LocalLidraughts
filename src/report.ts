@@ -7,7 +7,7 @@ import { Position, VARIANTS } from '../core/rules';
 import { COLOR, SYMBOL } from '../core/judge';
 import { isEndgame } from '../core/endgame';
 import { accuracy, explain, findMove, Cls, FAULTS } from '../core/report';
-import { evalOf, reportDepth, evaluated, judgeMove, whiteWin, countMoves, analyseGame, analysis } from './judge_port';
+import { evalOf, reportDepth, evaluated, judgeMove, whiteWin, countMoves, analyseGame, analysis, winnerOf } from './judge_port';
 import { strip, nodeFor } from './treejson';
 
 declare const window: any;
@@ -31,7 +31,7 @@ const lineOf = (node: any): string[] => {
 };
 const forcedWin = (node: any, white: boolean) => { // the engine sees a forced win for that side
   node = evaluated(node);
-  if (node.dests === '') return (node.fen.charAt(0) === 'W') !== white;
+  if (node.dests === '') return winnerOf(node) === (white ? 'w' : 'b');
   const ev = evalOf(node), w = ev && ev.pvs && ev.pvs[0] && ev.pvs[0].win;
   return !!w && (w > 0) === white;
 };

@@ -1,6 +1,6 @@
 import { WorkerOpts, Work } from './types';
 import { readKingMoves } from 'draughtsground/fen';
-import { decomposeUci } from 'draughtsground/util';
+import { decomposeUci, isFrisian } from 'draughtsground/util';
 
 const EVAL_REGEX = new RegExp(''
   + /^info depth=(\d+) (?:mean-depth=\S+ )?/.source
@@ -36,7 +36,7 @@ function scanPieces(fen: string): string[] {
 function scanFen(fen: string, variant?: string): string {
   let result = fen.slice(0, 1);
   const pieces = scanPieces(fen);
-  const size = variant && /^(brazilian|russian|pool)$/i.test(variant) ? 32 : 50;
+  const size = variant && /^(brazilian|russian|pool|artamonov|frisian8)$/i.test(variant) ? 32 : 50;
   for (let i = 0; i < size; i++)
     result += pieces[i] !== undefined ? pieces[i] : 'e'
   return result;
@@ -78,7 +78,7 @@ export default class Protocol {
     this.uciCache = {};
 
     const scanVariant = parseVariant(opts.variant);
-    this.frisianVariant = scanVariant === 'frisian';
+    this.frisianVariant = isFrisian(scanVariant);
 
     this.stopped = defer<void>();
     this.stopped.resolve();
@@ -220,7 +220,7 @@ export default class Protocol {
     }
     if (this.nativeMultiPv) this.send('set-param name=multi-pv value=' + (this.work.threatMode ? 1 : this.work.multiPv));
 
-    const full = (window as any).ldHubPos && (window as any).ldHubPos(this.work.initialFen); // Dameo and Altai draughts
+    const full = (window as any).ldHubPos && (window as any).ldHubPos(this.work.initialFen); // the boards and positions this code does not know
     let command = `pos pos=${full || scanFen(this.work.initialFen, this.opts.variant)}`;
 
     if (this.frisianVariant) {
@@ -374,7 +374,7 @@ export default class Protocol {
         if (fields.length > 3 && moveNr === 1) { // full uci information is only relevant for the first move
           //captures can appear in any order, so try until we find a line that captures everything
           // (the search below only knows the 10x10 board: on the others the app's own rules give the squares)
-          const own: number[] | null = /^(brazilian|russian|dameo|altai)$/.test(self.opts.variant) && (window as any).ldCapturePath ? (window as any).ldCapturePath(work!.currentFen, m) : null;
+          const own: number[] | null = /^(brazilian|russian|dameo|altai|turkish|artamonov|frisian\d+)$/.test(self.opts.variant) && (window as any).ldCapturePath ? (window as any).ldCapturePath(work!.currentFen, m) : null;
           const sequence = own ? own.map(s => s - 1) : tryCaptures(scanPieces(work!.currentFen), fields.slice(2), orig, dest);
           if (sequence) uci = uci.concat(sequence.map(m => (m + 1).toString()));
         } else uci.push((dest + 1).toString());

@@ -1,5 +1,5 @@
 import { State } from './state'
-import { pos2key, key2pos, opposite, containsX, allKeys, decomposeUci, field2key, movesUp64, movesDown64 } from './util'
+import { pos2key, key2pos, opposite, containsX, allKeys, decomposeUci, field2key, movesUp64, movesDown64, isShared, crownsInPassing } from './util'
 import { isFull, fullFields } from './full'
 import premove from './premove'
 import * as cg from './types'
@@ -99,6 +99,11 @@ function inArray(arr: string[], predicate: Function) {
   return undefined
 }
 
+/** Who may move a piece: its colour, or the side to move where all pieces have one colour. */
+function ownerOf(state: State, piece: cg.Piece): cg.Color {
+  return isShared(state.movable.variant) ? state.turnColor : piece.color;
+}
+
 export function baseMove(state: State, orig: cg.Key, dest: cg.Key, finishCapture?: Boolean): cg.Piece | boolean {
 
   if (orig === dest || !state.pieces[orig]) {
@@ -129,11 +134,11 @@ export function baseMove(state: State, orig: cg.Key, dest: cg.Key, finishCapture
   const captured = captureUci ? (captureUci.length - 2) / 2 : 1,
     finalDest = captureUci ? key2pos(captureUci.slice(captureUci.length - 2) as cg.Key, bs) : destPos,
     variant = (state.movable && state.movable.variant) || (state.premovable && state.premovable.variant),
-    crownsInPassing = variant === 'russian' || variant === 'altai',
-    promotable = (crownsInPassing || !state.movable.captLen || state.movable.captLen <= captured) && 
+    inPassing = crownsInPassing(variant), mover = ownerOf(state, state.pieces[orig]),
+    promotable = (inPassing || !state.movable.captLen || state.movable.captLen <= captured) && 
                   origPiece.role === 'man' && (
-                    (origPiece.color === 'white' && finalDest[1] === 1) || 
-                    (origPiece.color === 'black' && finalDest[1] === state.boardSize[1])
+                    (mover === 'white' && finalDest[1] === 1) || 
+                    (mover === 'black' && finalDest[1] === state.boardSize[1])
                   );
   
   const destPiece = (!state.movable.free && promotable) ? {
@@ -144,8 +149,8 @@ export function baseMove(state: State, orig: cg.Key, dest: cg.Key, finishCapture
 
   if (captureUci && captKey) {
     delete state.pieces[captKey];
-    const maybePromote = destPiece.role === 'man' && crownsInPassing,
-      promoteAt = origPiece.color === 'white' ? 1 : state.boardSize[1];
+    const maybePromote = destPiece.role === 'man' && inPassing,
+      promoteAt = mover === 'white' ? 1 : state.boardSize[1];
     let doPromote = false;
     for (let s = 2; s + 4 <= captureUci.length; s += 2) {
       const nextOrig = key2pos(captureUci.slice(s, s + 2) as cg.Key, bs), 
@@ -312,14 +317,17 @@ export function keepsCapturing(state: State, key: cg.Key, done: number): boolean
   const captLen = state.movable.captLen;
   if (captLen === undefined || captLen <= done) return false;
   if (state.movable.variant === 'altai') return false; // captures are made at once, by their last field
-  if (state.movable.variant !== 'russian') return true;
+  const shared = isShared(state.movable.variant);
+  if (state.movable.variant !== 'russian' && !shared) return true;
   const piece = state.pieces[key];
   if (!piece || state.movable.captureUci) return false; // with captureUci the whole capture is made at once
-  for (const moves of [movesUp64, movesDown64]) for (let i = 0; i < 2; i++) {
+  // the men of Artamonov's checkers only capture forward
+  const ways = !shared || piece.role === 'king' ? [movesUp64, movesDown64] : [state.turnColor === 'white' ? movesUp64 : movesDown64];
+  for (const moves of ways) for (let i = 0; i < 2; i++) {
     let f = moves[Number(key)][i];
     if (piece.role === 'king') while (f !== -1 && !state.pieces[field2key(f)]) f = moves[f][i];
     const over = f !== -1 && state.pieces[field2key(f)];
-    if (!over || over.color === piece.color || over.role === 'ghostman' || over.role === 'ghostking') continue;
+    if (!over || (!shared && over.color === piece.color) || over.role === 'ghostman' || over.role === 'ghostking') continue;
     const land = moves[f][i];
     if (land !== -1 && !state.pieces[field2key(land)]) return true;
   }
@@ -344,8 +352,8 @@ function isMovable(state: State, orig: cg.Key): boolean {
   const piece = state.pieces[orig];
   return piece && (
     state.movable.color === 'both' || (
-      state.movable.color === piece.color &&
-      state.turnColor === piece.color
+      state.movable.color === ownerOf(state, piece) &&
+      state.turnColor === ownerOf(state, piece)
     ));
 }
 
@@ -366,7 +374,7 @@ function canDrop(state: State, orig: cg.Key, dest: cg.Key): boolean {
 
 function isPremovable(state: State, orig: cg.Key): boolean {
   const piece = state.pieces[orig];
-  return piece && state.premovable.enabled &&
+  return piece && state.premovable.enabled && !isShared(state.movable.variant) &&
     state.movable.color === piece.color &&
     state.turnColor !== piece.color;
 }
@@ -390,8 +398,8 @@ export function isDraggable(state: State, orig: cg.Key): boolean {
   const piece = state.pieces[orig];
   return piece && state.draggable.enabled && (
     state.movable.color === 'both' || (
-      state.movable.color === piece.color && (
-        state.turnColor === piece.color || state.premovable.enabled
+      state.movable.color === ownerOf(state, piece) && (
+        state.turnColor === ownerOf(state, piece) || state.premovable.enabled
       )
     )
   );

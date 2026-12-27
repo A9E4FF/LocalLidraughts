@@ -95,7 +95,8 @@ function ghostPiece(piece: cg.Piece): cg.Piece {
     return { role: piece.role, color: piece.color, promoted: piece.promoted, kingMoves: piece.kingMoves };
 }
 
-function isPromotablePos(color: cg.Color, pos: cg.Pos, boardSize: cg.BoardSize): boolean {
+function isPromotablePos(color: cg.Color, pos: cg.Pos, boardSize: cg.BoardSize, shared: boolean = false): boolean {
+  if (shared) return pos[1] === 1 || pos[1] === boardSize[1]; // the pieces belong to both sides
   return (color === 'white' && pos[1] === 1) || (color === 'black' && pos[1] === boardSize[1]);
 }
 
@@ -107,6 +108,7 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
     samePieces: SamePieces = {},
     bs = current.boardSize,
     variant = (current.movable && current.movable.variant) || (current.premovable && current.premovable.variant);
+  const shared = util.isShared(variant), inPassing = util.crownsInPassing(variant);
   let curP: cg.Piece, preP: AnimPiece, i: any, prevGhosts: number = 0;
   for (i in prevPieces) {
     prePieces[i] = makePiece(i as cg.Key, bs, prevPieces[i]);
@@ -147,7 +149,8 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
 
   if (newsW.length > 1 && missingsW.length > 0) {
     newsW = newsW.sort((p1, p2) => {
-      return util.distanceSq(missingsW[0].pos, p1.pos) - util.distanceSq(missingsW[0].pos, p2.pos);
+      // one step back where all pieces have one colour: the piece that moved came from further away than the one it took
+      return (shared ? -1 : 1) * (util.distanceSq(missingsW[0].pos, p1.pos) - util.distanceSq(missingsW[0].pos, p2.pos));
     });
   }
   if (newsB.length > 1 && missingsB.length > 0) {
@@ -165,7 +168,7 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
     const doubleKey = current.lastMove[animateFrom];
     curP = current.pieces[doubleKey];
     preP = prePieces[doubleKey];
-    if (curP.color === 'white' && missingsB.length !== 0) {
+    if (curP.color === 'white' && (shared ? missingsW : missingsB).length !== 0) {
       missingsW.push(preP);
       newsW.push(makePiece(doubleKey, bs, curP));
     } else if (curP.color === 'black' && missingsW.length !== 0) {
@@ -182,11 +185,11 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
       let maybePromote = false, filteredMissings = missings.filter(p =>
         !samePieces[p.key] && newP.piece.color === p.piece.color && (
           newP.piece.role === p.piece.role ||
-          (p.piece.role === 'man' && newP.piece.role === 'king' && isPromotablePos(newP.piece.color, newP.pos, bs)) ||
-          (p.piece.role === 'king' && newP.piece.role === 'man' && isPromotablePos(p.piece.color, p.pos, bs))
+          (p.piece.role === 'man' && newP.piece.role === 'king' && isPromotablePos(newP.piece.color, newP.pos, bs, shared)) ||
+          (p.piece.role === 'king' && newP.piece.role === 'man' && isPromotablePos(p.piece.color, p.pos, bs, shared))
         )
       )
-      if (!filteredMissings.length && (variant === 'russian' || variant === 'altai')) {
+      if (!filteredMissings.length && inPassing) {
         maybePromote = true;
         filteredMissings = missings.filter(p =>
           !samePieces[p.key] && newP.piece.color === p.piece.color && (
@@ -195,10 +198,12 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
           )
         )
       }
-      preP = closer(newP, filteredMissings);
+      const from = shared && current.lastMove && current.lastMove[current.lastMove.length - 1] === newP.key ? filteredMissings.filter(p => p.key === current.lastMove![animateFrom]) : [];
+      preP = from[0] || closer(newP, filteredMissings);
+      const moved = preP;
       if (preP) {
         samePieces[preP.key] = true;
-        let tempRole: cg.Role | undefined = (preP.piece.role === 'man' && newP.piece.role === 'king' && (maybePromote || isPromotablePos(newP.piece.color, newP.pos, bs))) ? 'man' : undefined;
+        let tempRole: cg.Role | undefined = (preP.piece.role === 'man' && newP.piece.role === 'king' && (maybePromote || isPromotablePos(newP.piece.color, newP.pos, bs, shared))) ? 'man' : undefined;
         if (captAnim && current.lastMove && current.lastMove[animateFrom] === preP.key && current.lastMove[current.lastMove.length - 1] === newP.key) {
 
           let lastPos: cg.Pos = util.key2pos(current.lastMove[animateFrom + 1], bs), newPos: cg.Pos;
@@ -215,7 +220,7 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
 
           plan.captures = {};
           missings.forEach(p => {
-            if (p.piece.color !== newP.piece.color) {
+            if (shared ? p !== moved : p.piece.color !== newP.piece.color) {
               if (captKeys.indexOf(p.key) !== -1)
                 plan.captures[p.key] = ghostPiece(p.piece);
               else
@@ -233,7 +238,7 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
             nextPlan.anims[newP.key][3] = lastPos[1] - newP.pos[1];
             nextPlan.nextPlan = newPlan;
             if (tempRole) {
-              if ((variant === 'russian' || variant === 'altai') && isPromotablePos(newP.piece.color, lastPos, bs)) {
+              if (inPassing && isPromotablePos(newP.piece.color, lastPos, bs, shared)) {
                 tempRole = undefined;
               } else {
                 nextPlan.tempRole[newP.key] = tempRole;
@@ -247,7 +252,7 @@ function computePlan(prevPieces: cg.Pieces, current: State, fadeOnly: boolean = 
 
             nextPlan.captures = {};
             missings.forEach(p => {
-              if (p.piece.color !== newP.piece.color) {
+              if (shared ? p !== moved : p.piece.color !== newP.piece.color) {
                 if (captKeys.indexOf(p.key) !== -1)
                   nextPlan.captures[p.key] = ghostPiece(p.piece);
                 else

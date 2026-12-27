@@ -60,6 +60,24 @@ drawn('Russian, two kings against one: 5 moves each', { variant: 'russian', fen:
   x = A('W:WY53:B49,Y17,30'); all(x, '53x42 17-16'); check('Altai: also the other way round', PlayGame.restore(JSON.parse(JSON.stringify(x.keep()))).pos.fen() === x.pos.fen());
 }
 
+// Turkish draughts and Artamonov's checkers
+{
+  const T = (fen: string) => new PlayGame(S({ variant: 'turkish', fen })), all = (x: PlayGame, t: string) => t.split(' ').forEach(m => mv(x, m));
+  let x = T('W:Wa3,h1:Bb3,Kc8'); all(x, 'a3xc3'); check('Turkish: one piece each goes on while it can be taken', x.playing, x.status);
+  x = T('W:Wa3,Kh1:Bb3,Kc8'); check('Turkish: the start is no draw', x.playing);
+  x = T('W:Wa3:Bb3,Kh8'); all(x, 'a3xc3'); check('Turkish: one piece each is a draw', x.status === 'draw' && !x.winner, x.status);
+  x = T('W:WKa1,b2:BKh8,g7'); for (let i = 0; i < 2; i++) { all(x, 'a1-a2 h8-h7 a2-a1'); check('Turkish: not yet, ' + i, x.playing); all(x, 'h7-h8'); } check('Turkish: the third time is a draw by itself', x.status === 'draw' && x.plies === 8, [x.status, x.plies]);
+  x = T('W:Wb4,c2,Ka1:BKh8,g7'); for (let i = 0; i < 2; i++) all(x, 'b4-a4 h8-h7 a4-b4 h7-h8'); check('Turkish: men that go to and fro repeat as well', x.status === 'draw', [x.status, x.plies]);
+  const d = drawingAfter(Position.fromFen(VARIANTS.turkish, 'W:Wb4,c2:Bg7,h7'), { from: 34, to: 26, path: [26], captured: [] }, Position.fromFen(VARIANTS.turkish, 'B:Wb5,c2:Bg7,h7'), { line: ['a', 'b'], limit: 100, diagonal: { w: 0, b: 0 } }); check('Turkish: a man forward starts the count again', d.line.length === 1 && d.limit === 100, d);
+  const A = (fen: string) => new PlayGame(S({ variant: 'artamonov', fen }));
+  const over = (fen: string) => { const y = A(fen), ms = y.pos.legalMoves(); y.play(ms[0], 0); return [y.status, y.winner || '']; };
+  const quietLast = (t: string) => over('W:WK1,K32:B:T' + t + ',0,29'); // the last of the 30 half-moves
+  check('Artamonov: at the end more pieces win', JSON.stringify([quietLast('12,10'), quietLast('10,12'), quietLast('11,11')]) === '[["mate","w"],["mate","b"],["draw",""]]', [quietLast('12,10'), quietLast('10,12'), quietLast('11,11')]);
+  let long = 0, bad3 = 0; for (let i = 0; i < 300; i++) { const y = A(''); while (y.playing) { const ms = y.pos.legalMoves(); y.play(ms[Math.floor(Math.random() * ms.length)], 0); } long = Math.max(long, y.plies);
+    const t = y.pos.taken, w = t.w > t.b ? 'w' : t.w < t.b ? 'b' : undefined; if (y.winner !== w || JSON.stringify(PlayGame.restore(JSON.parse(JSON.stringify(y.keep()))).keep()) !== JSON.stringify(y.keep())) bad3++; }
+  check('Artamonov: 300 random games end, with the right winner', !bad3, bad3); console.log('     longest', long);
+}
+
 // thinking time
 const avg = (x: PlayGame) => { let t = 0; for (let i = 0; i < 4000; i++) t += thinkingTime(x); return t / 4000 / 1000; };
 const mid = (o: Partial<Setup>) => { const x = new PlayGame(S({ fen: 'W:W28,32,33,37,38,39,42,43,48:B8,9,12,13,14,18,19,23,24', ...o })); x.moves.length = 0; return x; };

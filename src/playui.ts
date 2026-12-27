@@ -12,12 +12,12 @@ type Choice = Omit<Setup, 'engineName' | 'color' | 'clock'> & { engines: Record<
 const DEFAULT: Choice = { variant: 'standard', fen: '', fromFen: false, book: false, balance: 'any', engine: '', engines: {}, depth: 10, timed: true, minutes: 5, increment: 3, think: 'normal' };
 // the steps of lidraughts' sliders
 const range = (a: number, b: number, step: number) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
-const MINUTES = [0, 0.25, 0.5, 0.75, 1, 1.5, ...range(2, 20, 1), ...range(25, 45, 5), ...range(60, 180, 15)];
-const SECONDS = [...range(0, 20, 1), ...range(25, 45, 5), ...range(60, 180, 30)];
+export const MINUTES = [0, 0.25, 0.5, 0.75, 1, 1.5, ...range(2, 20, 1), ...range(25, 45, 5), ...range(60, 180, 15)];
+export const SECONDS = [...range(0, 20, 1), ...range(25, 45, 5), ...range(60, 180, 30)];
 const FRACTION: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' };
 const THINK: [Think, string][] = [['none', 'None: moves as soon as it is ready'], ['short', 'Short: a second or two'], ['normal', 'Normal: about 4 seconds'], ['long', 'Long: about 10 seconds']];
 /** Variants with an engine. */
-const VARIANT_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts']];
+export const VARIANT_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['frisian8', 'Frisian 8x8'], ['frisian12', 'Frisian 12x12'], ['frisian14', 'Frisian 14x14'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts'], ['turkish', 'Turkish draughts'], ['artamonov', 'Artamonov\u2019s checkers']];
 
 function lastChoice(): Choice {
   let c: any = {}; try { c = JSON.parse(localStorage.getItem('ld.playSetup') || '{}') || {}; } catch { /* unreadable: the usual choices */ }
@@ -37,6 +37,7 @@ export function fenProblem(variant: VariantKey, fen: string): string {
   const p = Position.fromFen(VARIANTS[variant], fen), has = (c: string) => p.board.some(x => !!x && colorOf(x) === c);
   const biys = p.board.filter(x => x && x.length > 1);
   if (variant === 'altai' && (biys.length !== 2 || biys[0] === biys[1])) return 'Both sides need one biy, written with a Y: Y53.';
+  if (VARIANTS[variant].shared) return !p.board.some(Boolean) ? 'There are no pieces.' : !p.legalMoves().length ? 'The game is over in this position.' : ''; // the pieces belong to both sides, and a man may stand anywhere
   const last = variant === 'altai' ? p.board.some((x, s) => (x === 'w' && s <= 3) || (x === 'b' && s >= 60)) : p.board.some((x, s) => (x === 'w' && p.geo.row[s] === 0) || (x === 'b' && p.geo.row[s] === p.geo.size - 1));
   if (!has('w') || !has('b')) return 'Both sides need at least one piece.';
   if (last) return 'A man on the last row would already be a king.';
