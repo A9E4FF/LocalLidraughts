@@ -30,6 +30,7 @@ function detectVariant(h: Record<string, string>, fen: string | undefined, moves
   if (/turkish|\bdama\b/.test(v)) return VARIANTS.turkish;
   if (/artamonov|odnocvet|monochrom/.test(v)) return VARIANTS.artamonov;
   if (v.indexOf('altai') >= 0 || v.indexOf('shatra') >= 0) return VARIANTS.altai;
+  if (/\bvs\b/.test(v) && v.indexOf('frisian') >= 0 && v.indexOf('international') >= 0) return v.indexOf('frisian') < v.indexOf('international') ? VARIANTS.versusw : VARIANTS.versusb;
   if (v.indexOf('frisian') >= 0 || v.indexOf('frysk') >= 0 || (!v && type[0] === '40')) return frisianOn(v, type, fen, moves);
   if (v.indexOf('international') >= 0 || v === 'standard') return VARIANTS.standard;
   if (GAME_TYPES[type[0]]) return VARIANTS[GAME_TYPES[type[0]]];
@@ -182,8 +183,8 @@ function nagText(n: Node): string {
 
 export function writePdn(game: Game): string {
   const h = Object.assign({ Event: '?', Site: '?', Date: '????.??.??', Round: '?', White: '?', Black: '?', Result: '*' }, game.headers);
-  h['Variant'] = { standard: 'International', brazilian: 'Brazilian', frisian: 'Frisian', frisian8: 'Frisian 8x8', frisian12: 'Frisian 12x12', frisian14: 'Frisian 14x14', russian: 'Russian', dameo: 'Dameo', altai: 'Altai draughts', turkish: 'Turkish', artamonov: 'Artamonov' }[game.variant.key];
-  const type = { standard: '20', brazilian: '26', frisian: '40', frisian8: '40,W,8,8,N2,0', frisian12: '40,W,12,12,N2,0', frisian14: '40,W,14,14,N2,0', russian: '25', dameo: '', altai: '', turkish: '30', artamonov: '' }[game.variant.key]; // PDN has no number for the others
+  h['Variant'] = { standard: 'International', brazilian: 'Brazilian', frisian: 'Frisian', frisian8: 'Frisian 8x8', frisian12: 'Frisian 12x12', frisian14: 'Frisian 14x14', russian: 'Russian', dameo: 'Dameo', altai: 'Altai draughts', turkish: 'Turkish', artamonov: 'Artamonov', versusw: 'Frisian vs International', versusb: 'International vs Frisian' }[game.variant.key];
+  const type = { standard: '20', brazilian: '26', frisian: '40', frisian8: '40,W,8,8,N2,0', frisian12: '40,W,12,12,N2,0', frisian14: '40,W,14,14,N2,0', russian: '25', dameo: '', altai: '', turkish: '30', artamonov: '', versusw: '', versusb: '' }[game.variant.key]; // PDN has no number for the others
   if (type) h['GameType'] = type; else delete h['GameType'];
   const startPos = Position.fromFen(game.variant, game.startFen);
   const initial = Position.initial(game.variant).fen();

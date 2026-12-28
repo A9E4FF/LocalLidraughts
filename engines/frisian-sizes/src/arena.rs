@@ -216,7 +216,18 @@ fn play(start: &Board, players: [&mut Player; 2], stats: [&mut Stats; 2], moves:
 /// The starts of a file made by `starts`, a position on each line.
 pub fn starts(file: &str) -> Vec<Board> {
     let text = std::fs::read_to_string(file).expect("the file of starts");
-    text.lines().map(|l| Board::from_hub(l, "").expect("a position")).collect()
+    text.lines()
+        .map(|l| {
+            // In the mixed game the Frisian side comes first.
+            let (side, l) = match l.split_once(':') {
+                Some((s, rest)) => (Some((s == "b") as u8), rest),
+                None => (None, l),
+            };
+            let mut b = Board::from_hub(l, "").expect("a position");
+            b.frisian = side.unwrap_or(b.frisian);
+            b
+        })
+        .collect()
 }
 
 /// Returns the share of points of the first player.

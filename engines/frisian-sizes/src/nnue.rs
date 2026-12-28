@@ -8,7 +8,7 @@
 //! are kept for every ply together with the pieces they belong to, and updated
 //! by the pieces that differ, so nothing has to be undone.
 
-use crate::board::{Bits, Board, MAGIC, MEN, Set, TOP};
+use crate::board::{Bits, Board, MAGIC, MEN, MIXED, Set, TOP};
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
@@ -21,7 +21,14 @@ pub const WIDTH: usize = match option_env!("FRYSKE_WIDTH") {
     None => 256,
 };
 pub const STRIDE: usize = TOP + 1;
-pub const INPUTS: usize = 4 * STRIDE;
+/// In the mixed game a view has other inputs when its owner plays by the Frisian rules than when not.
+pub const INPUTS: usize = if MIXED { 8 } else { 4 } * STRIDE;
+
+/// What is added to an input of `view` when the Frisian side is `frisian`.
+#[inline(always)]
+pub fn offset(view: usize, frisian: u8) -> usize {
+    if MIXED && view != frisian as usize { 4 * STRIDE } else { 0 }
+}
 pub const BUCKETS: usize = 8;
 /// A sum that stands for 1, and the scale of the output weights.
 pub const QA: f32 = 181.0;
@@ -115,24 +122,33 @@ pub const INSIDE: &[u8] = include_bytes!("../nets/frisian8.bin");
 pub const INSIDE: &[u8] = include_bytes!("../nets/frisian12.bin");
 #[cfg(feature = "b14")]
 pub const INSIDE: &[u8] = include_bytes!("../nets/frisian14.bin");
-#[cfg(not(any(feature = "b8", feature = "b12", feature = "b14")))]
+#[cfg(feature = "mixed")]
+pub const INSIDE: &[u8] = include_bytes!("../nets/versus.bin");
+#[cfg(not(any(feature = "b8", feature = "b12", feature = "b14", feature = "mixed")))]
 pub const INSIDE: &[u8] = &[];
 
 pub struct Sums {
     network: Arc<Network>,
     sums: Vec<[Column; 2]>,
     inputs: Vec<Inputs>,
+    /// The Frisian side the sums were made for.
+    frisian: u8,
 }
 
 impl Sums {
     pub fn new(network: Arc<Network>) -> Sums {
         // Slot 0 stays the empty board, whose sums are the bias.
         let sums = vec![[network.bias; 2]; SLOTS + 2];
-        Sums { network, sums, inputs: vec![[0; 4]; SLOTS + 2] }
+        Sums { network, sums, inputs: vec![[0; 4]; SLOTS + 2], frisian: 0 }
     }
 
     /// Points for the side to move.
     pub fn evaluate(&mut self, b: &Board, ply: usize) -> i32 {
+        if MIXED && b.frisian != self.frisian {
+            self.frisian = b.frisian;
+            self.sums.fill([self.network.bias; 2]);
+            self.inputs.fill([0; 4]);
+        }
         let new = inputs(b);
         let slot = ply.min(SLOTS - 1) + 2;
         let differ = |old: &Inputs| old.iter().zip(&new).map(|(a, b)| (a ^ b).count_ones()).sum::<u32>();
@@ -167,7 +183,8 @@ impl Sums {
             let w = &weights[view ^ b.stm as usize];
             let source: *const Column = &self.sums[from][view];
             let target: *mut Column = &mut self.sums[slot][view];
-            let turn = |input: &u16| if view == 0 { *input as usize } else { turned(*input as usize) };
+            let extra = offset(view, b.frisian);
+            let turn = |input: &u16| extra + if view == 0 { *input as usize } else { turned(*input as usize) };
             // SAFETY: both point into `sums` and may be the same column; it is
             // read and written block by block.
             sum += unsafe { change(source, target, &self.network.columns, added, removed, turn, w) };

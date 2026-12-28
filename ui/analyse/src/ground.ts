@@ -83,7 +83,7 @@ export function makeConfig(ctrl: AnalyseCtrl): CgConfig {
     },
     highlight: {
       lastMove: pref.highlight,
-      kingMoves: pref.showKingMoves && isFrisian(d.game.variant.key)
+      kingMoves: pref.showKingMoves && (isFrisian(d.game.variant.key) || d.game.variant.key.startsWith('versus'))
     },
     animation: {
       duration: pref.animationDuration

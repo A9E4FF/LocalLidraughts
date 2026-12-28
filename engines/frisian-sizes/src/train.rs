@@ -5,7 +5,7 @@
 //! What a score says about results is measured on the data first.
 
 use crate::board::{Bits, MEN, SPAN, Set};
-use crate::nnue::{BUCKETS, HIDDEN_LIMIT, INPUTS, Network, OUTPUT_LIMIT, SCALE, STRIDE, WIDTH, bucket, turned};
+use crate::nnue::{BUCKETS, HIDDEN_LIMIT, INPUTS, Network, OUTPUT_LIMIT, SCALE, STRIDE, WIDTH, bucket, offset, turned};
 use crate::random::Random;
 use crate::selfplay::{SAMPLE, SETS};
 use std::collections::HashMap;
@@ -21,12 +21,13 @@ struct Sample {
     score: f32,
     /// 0, 1 or 2 for the side to move, 3 unknown.
     result: u8,
+    frisian: u8,
 }
 
 fn read(bytes: &[u8]) -> Sample {
     let set = |i: usize| Set::from_le_bytes(bytes[SPAN / 8 * i..SPAN / 8 * (i + 1)].try_into().unwrap());
     let (w, b, k) = (set(0), set(1), set(2));
-    Sample { sets: [w & !k, w & k, b & !k, b & k], score: i16::from_le_bytes([bytes[SETS], bytes[SETS + 1]]) as f32, result: bytes[SETS + 2] }
+    Sample { sets: [w & !k, w & k, b & !k, b & k], score: i16::from_le_bytes([bytes[SETS], bytes[SETS + 1]]) as f32, result: bytes[SETS + 2], frisian: bytes[SETS + 3] }
 }
 
 fn sigmoid(x: f32) -> f32 {
@@ -49,7 +50,7 @@ fn learn(p: &[f32], g: Option<&mut [f32]>, s: &Sample, k: f32, share: f32) -> f3
     for (kind, set) in s.sets.iter().enumerate() {
         for sq in Bits(*set) {
             let input = kind * STRIDE + sq;
-            (lists[0][n], lists[1][n]) = (input, turned(input));
+            (lists[0][n], lists[1][n]) = (offset(0, s.frisian) + input, offset(1, s.frisian) + turned(input));
             n += 1;
         }
     }

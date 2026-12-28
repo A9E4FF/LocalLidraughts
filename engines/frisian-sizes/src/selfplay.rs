@@ -28,6 +28,7 @@ fn sample(b: &Board, score: i32, result: u8) -> [u8; SAMPLE] {
     }
     s[SETS..SETS + 2].copy_from_slice(&(score.clamp(-CAP, CAP) as i16).to_le_bytes());
     s[SETS + 2] = result;
+    s[SETS + 3] = b.frisian;
     s
 }
 
@@ -39,8 +40,10 @@ fn play(e: &mut Engine, judge: &mut Engine, nodes: u64, r: &mut Random, out: &mu
     let limits = Limits { nodes: Some(nodes), ..Limits::default() };
     let half = Limits { nodes: Some(nodes / 2), ..Limits::default() };
     // An opening that is not decided yet.
+    // The same number of games with either side as the Frisian one.
+    let side = r.below(2) as u8;
     let start = loop {
-        let mut b = Board::start();
+        let mut b = Board::start_for(side);
         for _ in 0..6 + r.below(12) {
             let list = b.moves();
             b = b.make(list[r.below(list.len())]);
@@ -52,7 +55,7 @@ fn play(e: &mut Engine, judge: &mut Engine, nodes: u64, r: &mut Random, out: &mu
             continue;
         }
         e.set(b);
-        if e.go(&half, |_| {}).is_some_and(|i| i.score.abs() < 300) {
+        if e.go(&half, |_| {}).is_some_and(|i| i.score.abs() < if crate::board::MIXED { 600 } else { 300 }) {
             break b;
         }
     };
@@ -140,6 +143,11 @@ pub fn run(out: &str, net: Option<&String>, options: &HashMap<String, u64>, stop
     println!("{} games, {n} positions, {:.0} a second, draws {}", games.into_inner(), n as f64 / start.elapsed().as_secs_f64(), results[1].load(Relaxed));
 }
 
+/// A start position as a line of a file; in the mixed game the Frisian side comes first.
+fn line_of(b: &Board) -> String {
+    if crate::board::MIXED { format!("{}{}", ["w:", "b:"][b.frisian as usize], b.to_hub()) } else { b.to_hub() }
+}
+
 /// `starts OUT pairs=N`: positions a few random moves from the start that a short search calls even.
 pub fn starts(out: &str, net: Option<&str>, options: &HashMap<String, u64>) {
     let get = |name: &str, d: u64| options.get(name).copied().unwrap_or(d);
@@ -149,7 +157,7 @@ pub fn starts(out: &str, net: Option<&str>, options: &HashMap<String, u64>) {
     let mut r = Random(get("seed", 7));
     let mut list: Vec<String> = vec![];
     while list.len() < get("count", 1000) as usize {
-        let mut b = Board::start();
+        let mut b = Board::start_for((list.len() % 2) as u8);
         for _ in 0..4 + r.below(7) {
             let moves = b.moves();
             if moves.is_empty() {
@@ -159,8 +167,8 @@ pub fn starts(out: &str, net: Option<&str>, options: &HashMap<String, u64>) {
         }
         e.new_game();
         e.set(b);
-        if e.go(&limits, |_| {}).is_some_and(|i| i.score.abs() < get("even", 40) as i32) && !list.contains(&b.to_hub()) {
-            list.push(b.to_hub());
+        if e.go(&limits, |_| {}).is_some_and(|i| i.score.abs() < get("even", 40) as i32) && !list.contains(&line_of(&b)) {
+            list.push(line_of(&b));
         }
     }
     std::fs::write(out, list.join("\n") + "\n").unwrap();

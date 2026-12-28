@@ -3,7 +3,7 @@
 import { Draughtsground } from '../ui/draughtsground/src/draughtsground';
 import { LiveGame, LiveSettings, Pairing, KeptLive, Opening, Seat, MOST_BOARDS, nextGame, randomOpening, playMove, result, resultText, score, keep, restore, nameOf, seatOf, Match, count, eloText, gamesStudy } from '../core/live';
 import { PlayGame, searchLimit } from '../core/play';
-import { Position, VARIANTS, VariantKey, Move, Color } from '../core/rules';
+import { Position, VARIANTS, VariantKey, Move, Color, hasKingRule } from '../core/rules';
 import { Game } from '../core/tree';
 import { writePdn } from '../core/pdn';
 import { studyToJson } from '../core/study';
@@ -144,7 +144,7 @@ class Runner {
     const config: any = {
       fen: this.shown ? this.shown.fen : fenOf(g.pos), orientation: colorName(this.bottom),
       lastMove: uci ? [uci.slice(0, 2), uci.slice(-2)] : [],
-      highlight: { lastMove: true, kingMoves: !!v.frisian },
+      highlight: { lastMove: true, kingMoves: hasKingRule(v) },
     };
     if (!this.ground || this.groundBig !== big || this.ground.variant !== v.key) {
       this.holder.className = 'lv-board variant-' + v.key + ' is' + meta.board; this.holder.textContent = '';

@@ -15,7 +15,7 @@ for (const v of Object.keys(VARIANTS) as VariantKey[]) {
   for (let i = 0; i < 30; i++) {
     const p: Pairing = { id: 1, s: s(v), wins: [0, 0], draws: 0 }, g = nextGame(p, () => randomOpening(v, random));
     lines.add(g.game.keep().moves.join()); if (g.game.plies !== RANDOM_PLIES) short++;
-    if (!VARIANTS[v].shared && material(g.game.pos) + (settle(g.game.pos) - material(g.game.pos)) < -1) lost++;
+    if (!VARIANTS[v].shared && settle(g.game.pos) - material(Position.initial(VARIANTS[v])) < -1) lost++; // Frisian against International does not start level
   }
   check(v + ': random openings differ, have ' + RANDOM_PLIES + ' half-moves and lose no material', lines.size > 5 && !short && !lost, [lines.size, short, lost]);
 }

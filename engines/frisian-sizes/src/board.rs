@@ -17,7 +17,7 @@ mod size {
     pub const MAN: f64 = 470.0;
     pub const MAGIC: &[u8; 8] = b"FR08NN01";
 }
-#[cfg(not(any(feature = "b8", feature = "b12", feature = "b14")))]
+#[cfg(not(any(feature = "b8", feature = "b12", feature = "b14", feature = "mixed")))]
 mod size {
     pub type Set = u64;
     pub const HALF: usize = 5;
@@ -26,6 +26,16 @@ mod size {
     /// Points for a man more, measured with `tools/man.py`.
     pub const MAN: f64 = 120.0;
     pub const MAGIC: &[u8; 8] = b"FRNN0001";
+}
+#[cfg(feature = "mixed")]
+mod size {
+    pub type Set = u64;
+    pub const HALF: usize = 5;
+    pub const NAME: &str = "Frisian vs International";
+    pub const VARIANT: &str = "versusw";
+    /// Points for a man more, measured with `tools/man.py`.
+    pub const MAN: f64 = 120.0;
+    pub const MAGIC: &[u8; 8] = b"FRVSNN01";
 }
 #[cfg(feature = "b12")]
 mod size {
@@ -48,6 +58,15 @@ mod size {
     pub const MAGIC: &[u8; 8] = b"FR14NN01";
 }
 pub use size::*;
+
+/// One side plays by the Frisian rules and the other by the international ones.
+pub const MIXED: bool = cfg!(feature = "mixed");
+/// Which side is the Frisian one in new positions, set by the `variant` parameter.
+pub static FRISIAN_SIDE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// The men the Frisian side starts without, as squares of Black (mirrored for White). Also `VERSUS_REMOVED` in core/rules.ts.
+pub const REMOVED: [usize; 4] = [16, 17, 19, 20];
+/// Half-moves of kings without a capture after which a mixed game is drawn.
+pub const QUIET_LIMIT: u32 = 50;
 
 /// Squares of the board, men of a side at the start, bits of a set.
 pub const COUNT: usize = 2 * HALF * HALF;
@@ -204,6 +223,8 @@ pub struct Board {
     /// in a row: `square << 2 | count`, or 0.
     pub wolf: [u16; 2],
     pub stm: u8,
+    /// With `MIXED`, the side that plays by the Frisian rules; else 0 and unused.
+    pub frisian: u8,
 }
 
 /// Captured pieces are worth this much; a king counts a little less than two men.
@@ -271,6 +292,8 @@ struct Captures<'a> {
     seen: &'a mut Seen,
     best: &'a mut u32,
     list: &'a mut Moves,
+    /// Frisian captures (eight directions, by value) or international ones (four, the most pieces).
+    frisian: bool,
 }
 
 impl Captures<'_> {
@@ -280,7 +303,7 @@ impl Captures<'_> {
         }
         let (targets, empty) = (self.enemy & !captured, SQUARES & !self.occ);
         let mut stopped = true;
-        for step in STEPS {
+        for &step in &STEPS[..if self.frisian { 8 } else { 4 }] {
             let over = shift(at, step) & targets;
             let land = shift(over, step) & empty;
             if land != 0 {
@@ -300,7 +323,7 @@ impl Captures<'_> {
             return;
         }
         let mut stopped = true;
-        for d in 0..8 {
+        for d in 0..if self.frisian { 8 } else { 4 } {
             if d == came && !again {
                 // Seen from the first square behind the last capture. It may
                 // still mean that this square is not the end.
@@ -326,7 +349,7 @@ impl Captures<'_> {
     }
 
     fn emit(&mut self, to: usize, captured: Set) {
-        let value = worth(captured, self.kings) + self.king as u32;
+        let value = if self.frisian { worth(captured, self.kings) + self.king as u32 } else { captured.count_ones() };
         if value < *self.best {
             return;
         }
@@ -343,9 +366,32 @@ impl Captures<'_> {
 }
 
 impl Board {
+    /// Whether `side` moves and captures by the Frisian rules.
+    #[inline(always)]
+    pub fn is_frisian(&self, side: usize) -> bool {
+        !MIXED || side == self.frisian as usize
+    }
+    #[inline(always)]
+    fn directions(&self, side: usize) -> usize {
+        if self.is_frisian(side) { 8 } else { 4 }
+    }
+
     pub fn start() -> Board {
+        Board::start_for(FRISIAN_SIDE.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    /// The start with `frisian` as the Frisian side; without `MIXED` the usual one.
+    pub fn start_for(frisian: u8) -> Board {
         let rows = |from: usize, to: usize| (from..to).fold(0, |b, i| b | (1 as Set) << BIT[i]);
-        Board { side: [rows(COUNT - MEN, COUNT), rows(0, MEN)], ..Board::default() }
+        let mut b = Board { side: [rows(COUNT - MEN, COUNT), rows(0, MEN)], ..Board::default() };
+        if MIXED {
+            b.frisian = frisian;
+            for n in REMOVED {
+                let i = if b.frisian == 1 { n - 1 } else { COUNT - n };
+                b.side[b.frisian as usize] &= !(1 << BIT[i]);
+            }
+        }
+        b
     }
 
     #[inline(always)]
@@ -361,7 +407,7 @@ impl Board {
     #[inline(always)]
     fn jumpers(&self, side: usize) -> Set {
         let (enemy, empty) = (self.side[side ^ 1], SQUARES & !self.occupied());
-        STEPS.iter().fold(0, |b, &s| b | shift(enemy & shift(empty, -s), -s)) & self.side[side]
+        STEPS[..self.directions(side)].iter().fold(0, |b, &s| b | shift(enemy & shift(empty, -s), -s)) & self.side[side]
     }
 
     #[inline(always)]
@@ -372,7 +418,7 @@ impl Board {
         }
         let (enemy, occ) = (self.side[side ^ 1], self.occupied());
         Bits(self.side[side] & self.kings).any(|sq| {
-            (0..8).any(|d| {
+            (0..self.directions(side)).any(|d| {
                 let over = first(d, sq, occ) & enemy;
                 shift(over, STEPS[d]) & SQUARES & !occ != 0
             })
@@ -383,7 +429,7 @@ impl Board {
     #[inline(always)]
     fn tired(&self, side: usize) -> Set {
         let w = self.wolf[side];
-        if w & 3 >= KING_MOVES as u16 && self.side[side] & !self.kings != 0 { 1 << (w >> 2) } else { 0 }
+        if self.is_frisian(side) && w & 3 >= KING_MOVES as u16 && self.side[side] & !self.kings != 0 { 1 << (w >> 2) } else { 0 }
     }
 
     #[inline(always)]
@@ -414,12 +460,12 @@ impl Board {
         for from in Bits(self.jumpers(s) & !self.kings) {
             let occ = occ & !(1 << from);
             seen.clear();
-            Captures { from: from as u8, king: false, enemy, occ, kings: self.kings, seen: &mut seen, best: &mut best, list }.man(1 << from, 0);
+            Captures { from: from as u8, king: false, enemy, occ, kings: self.kings, seen: &mut seen, best: &mut best, list, frisian: self.is_frisian(s) }.man(1 << from, 0);
         }
         for from in Bits(self.side[s] & self.kings) {
             let occ = occ & !(1 << from);
             seen.clear();
-            Captures { from: from as u8, king: true, enemy, occ, kings: self.kings, seen: &mut seen, best: &mut best, list }.king(from, 0, 8, true);
+            Captures { from: from as u8, king: true, enemy, occ, kings: self.kings, seen: &mut seen, best: &mut best, list, frisian: self.is_frisian(s) }.king(from, 0, 8, true);
         }
         !list.is_empty()
     }
@@ -461,7 +507,7 @@ impl Board {
         }
         b.stm ^= 1;
         b.wolf[s] = 0;
-        if m.king && m.captured == 0 && b.side[s] & !b.kings != 0 {
+        if self.is_frisian(s) && m.king && m.captured == 0 && b.side[s] & !b.kings != 0 {
             let w = self.wolf[s];
             let made = if w != 0 && w >> 2 == m.from as u16 { w & 3 } else { 0 };
             b.wolf[s] = (m.to as u16) << 2 | (made + 1).min(KING_MOVES as u16);
@@ -482,6 +528,7 @@ impl Board {
             kings: turn(self.kings),
             wolf: [wolf(self.wolf[1]), wolf(self.wolf[0])],
             stm: self.stm ^ 1,
+            frisian: if MIXED { self.frisian ^ 1 } else { 0 },
         }
     }
 
@@ -489,6 +536,9 @@ impl Board {
     /// left, 7 moves each for two against one and 2 for one against one.
     #[inline(always)]
     pub fn limit(&self) -> u32 {
+        if MIXED {
+            return QUIET_LIMIT;
+        }
         if self.occupied() & !self.kings != 0 {
             return u32::MAX;
         }
@@ -507,7 +557,7 @@ impl Board {
             let p = a as u128 * b as u128;
             p as u64 ^ (p >> 64) as u64
         };
-        let extra = (self.wolf[0] as u64) << 1 | (self.wolf[1] as u64) << 17 | self.stm as u64;
+        let extra = (self.wolf[0] as u64) << 1 | (self.wolf[1] as u64) << 17 | self.stm as u64 | (self.frisian as u64) << 40;
         let a = fold(short(self.side[0]) ^ 0x9E37_79B9_7F4A_7C15, short(self.side[1]) ^ 0xD6E8_FEB8_6659_FD93);
         let b = fold(short(self.kings) ^ 0xE703_7ED1_A0B4_28DB, extra.wrapping_mul(0x8EBC_6AF0_9C88_C6E3) ^ 0x5899_65CC_7537_4CC3);
         fold(a ^ b.rotate_left(23) ^ short(self.side[0]), 0xA076_1D64_78BD_642F ^ b)
@@ -520,6 +570,9 @@ impl Board {
             return None;
         }
         let mut b = Board { stm: match t[0] { b'W' => 0, b'B' => 1, _ => return None }, ..Board::default() };
+        if MIXED {
+            b.frisian = FRISIAN_SIDE.load(std::sync::atomic::Ordering::Relaxed);
+        }
         for (i, c) in t[1..].iter().enumerate() {
             let bit = (1 as Set) << BIT[i];
             match c.to_ascii_lowercase() {

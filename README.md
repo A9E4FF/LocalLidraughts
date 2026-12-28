@@ -6,7 +6,7 @@ An analysis board for draughts that runs on Windows without internet. It is buil
 
 ## Features
 
-- **Variants:** International, Frisian (on 8x8, 10x10, 12x12 and 14x14), Brazilian, Russian and Turkish draughts, Dameo, Altai draughts and Artamonov's checkers
+- **Variants:** International, Frisian (on 8x8, 10x10, 12x12 and 14x14), Brazilian, Russian and Turkish draughts, Dameo, Altai draughts, Artamonov's checkers, and Frisian against International (one side plays by the Frisian rules, the other by the international ones)
 - **Engines:** thirteen engines are included, and you can add any engine that speaks the Hub protocol. Two engines can run side by side, with up to five lines and a depth you set.
 - **Game report:** accuracy, a graph, and symbols for good, brilliant and bad moves
 - **Studies:** chapters, comments, symbols, arrows and variations, saved as files on your PC
@@ -43,6 +43,7 @@ You need 64-bit Windows. Most of the engines also need a processor with AVX2 and
 | Frisian on 8x8, 12x12, 14x14 | Frisian 8x8, 12x12 and 14x14 NN | MIT |
 | Turkish | Turkish NN | MIT |
 | Artamonov | Artamonov NN | MIT |
+| Frisian against International | Frisian vs International NN | MIT |
 
 The source and networks of the "NN" engines are in [engines](engines). The other engines are not in this repository. The ZIP has each engine's licence, and the source code of Scan and both rún engines.
 

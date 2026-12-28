@@ -223,7 +223,7 @@ export default class Protocol {
     const full = (window as any).ldHubPos && (window as any).ldHubPos(this.work.initialFen); // the boards and positions this code does not know
     let command = `pos pos=${full || scanFen(this.work.initialFen, this.opts.variant)}`;
 
-    if (this.frisianVariant) {
+    if (this.frisianVariant || this.opts.variant.startsWith('versus')) {
       const kingMoves = readKingMoves(this.work.initialFen)
       if ((kingMoves?.black.key && kingMoves?.black.count) || (kingMoves?.white.key && kingMoves?.white.count)) {
         let wolf = ''
@@ -374,7 +374,7 @@ export default class Protocol {
         if (fields.length > 3 && moveNr === 1) { // full uci information is only relevant for the first move
           //captures can appear in any order, so try until we find a line that captures everything
           // (the search below only knows the 10x10 board: on the others the app's own rules give the squares)
-          const own: number[] | null = /^(brazilian|russian|dameo|altai|turkish|artamonov|frisian\d+)$/.test(self.opts.variant) && (window as any).ldCapturePath ? (window as any).ldCapturePath(work!.currentFen, m) : null;
+          const own: number[] | null = /^(brazilian|russian|dameo|altai|turkish|artamonov|versus[wb]|frisian\d+)$/.test(self.opts.variant) && (window as any).ldCapturePath ? (window as any).ldCapturePath(work!.currentFen, m) : null;
           const sequence = own ? own.map(s => s - 1) : tryCaptures(scanPieces(work!.currentFen), fields.slice(2), orig, dest);
           if (sequence) uci = uci.concat(sequence.map(m => (m + 1).toString()));
         } else uci.push((dest + 1).toString());

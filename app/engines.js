@@ -26,6 +26,7 @@ const BUNDLED = [
   { id: 'frisian8-nn', name: 'Frisian 8x8 NN', exe: inEngines('frisian8', 'frisian8'), variants: { frisian8: 'frisian8' }, params: {}, enabled: true },
   { id: 'frisian12-nn', name: 'Frisian 12x12 NN', exe: inEngines('frisian12', 'frisian12'), variants: { frisian12: 'frisian12' }, params: {}, enabled: true },
   { id: 'frisian14-nn', name: 'Frisian 14x14 NN', exe: inEngines('frisian14', 'frisian14'), variants: { frisian14: 'frisian14' }, params: {}, enabled: true },
+  { id: 'versus-nn', name: 'Frisian vs International NN', exe: inEngines('versus', 'versus'), variants: { versusw: 'versusw', versusb: 'versusb' }, params: {}, enabled: true },
   { id: 'run-brazilian', name: 'rún_brazilian', exe: inEngines('run_brazilian', 'scan'), variants: { brazilian: 'brazilian' }, params: {}, enabled: true },
   { id: 'soberana', name: 'Soberana', exe: inEngines('soberana', 'soberana'), protocol: 'uci', variants: { brazilian: 'brazilian' }, params: {}, enabled: true },
   { id: 'shashki', name: 'shashki', exe: inEngines('shashki', 'shashki'), protocol: 'uci', variants: { russian: 'russian' }, params: {}, enabled: true },
@@ -64,7 +65,7 @@ function loadConfig() {
       fs.writeFileSync(seenPath, JSON.stringify(seen.concat(fresh.map(b => b.id))));
     } catch (e) { /* tried again next time */ }
   }
-  for (const e of list) if (['scan', 'soberana', 'run-gen2', 'run-brazilian', 'shashki', 'fryske', 'frisian8-nn', 'frisian12-nn', 'frisian14-nn', 'dameo-nn', 'altai-nn', 'turkish-nn', 'artamonov-nn'].includes(e.id) && !(e.params && e.params.threads)) e.params = Object.assign({}, e.params, { threads: String(defaultThreads()) });
+  for (const e of list) if (['scan', 'soberana', 'run-gen2', 'run-brazilian', 'shashki', 'fryske', 'frisian8-nn', 'frisian12-nn', 'frisian14-nn', 'dameo-nn', 'altai-nn', 'turkish-nn', 'artamonov-nn', 'versus-nn'].includes(e.id) && !(e.params && e.params.threads)) e.params = Object.assign({}, e.params, { threads: String(defaultThreads()) });
   return list;
 }
 /** the engine as it is started: with its full path */

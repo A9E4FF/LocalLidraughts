@@ -8,7 +8,7 @@ import { artamonovMoves, artamonovFen, afterMove, noneTaken, pieces, readTaken, 
 
 export type Color = 'w' | 'b';
 export type Cell = '' | 'w' | 'W' | 'w+' | 'b' | 'B' | 'b+'; // man, king and (Altai draughts only) biy
-export type VariantKey = 'standard' | 'brazilian' | 'frisian' | 'frisian8' | 'frisian12' | 'frisian14' | 'russian' | 'dameo' | 'altai' | 'turkish' | 'artamonov';
+export type VariantKey = 'standard' | 'brazilian' | 'frisian' | 'frisian8' | 'frisian12' | 'frisian14' | 'russian' | 'dameo' | 'altai' | 'turkish' | 'artamonov' | 'versusw' | 'versusb';
 
 export interface Variant {
   key: VariantKey;
@@ -16,6 +16,7 @@ export interface Variant {
   size: number;
   rows: number; // starting rows per side
   frisian?: boolean; // 8 capture directions, value rule, king move limit
+  frisianSide?: Color; // this side moves by the Frisian rules and the other by the international ones
   russian?: boolean; // any capture may be chosen, and a man that reaches the last row goes on capturing as a king
   full?: 'dameo' | 'altai' | 'turkish'; // a board where pieces stand on squares of both colours
   shared?: boolean; // all pieces have one colour and belong to both players; the number of pieces taken decides
@@ -34,7 +35,14 @@ export const VARIANTS: Record<VariantKey, Variant> = {
   altai: { key: 'altai', name: 'Altai draughts (shatra)', size: 14, rows: 0, full: 'altai' },
   turkish: { key: 'turkish', name: 'Turkish (dama)', size: 8, rows: 2, full: 'turkish' },
   artamonov: { key: 'artamonov', name: 'Artamonov\u2019s checkers', size: 8, rows: 3, shared: true },
+  // Frisian against International draughts, one variant for each colour of the Frisian side
+  versusw: { key: 'versusw', name: 'Frisian (White) vs International', size: 10, rows: 4, frisianSide: 'w' },
+  versusb: { key: 'versusb', name: 'International vs Frisian (Black)', size: 10, rows: 4, frisianSide: 'b' },
 };
+
+/** The balance of Frisian against International: the men the Frisian side starts without, as squares of Black (mirrored for White).
+ *  Also `REMOVED` in engines/frisian-sizes/src/board.rs. */
+export const VERSUS_REMOVED = [16, 17, 19, 20];
 
 export interface Geometry {
   size: number;
@@ -97,9 +105,13 @@ export class Position {
     const p = new Position(variant), n = p.geo.squares, per = variant.size / 2;
     for (let s = 1; s <= variant.rows * per; s++) p.board[s] = variant.shared ? 'w' : 'b';
     for (let s = n - variant.rows * per + 1; s <= n; s++) p.board[s] = 'w';
+    if (variant.frisianSide) for (const s of VERSUS_REMOVED) p.board[variant.frisianSide === 'b' ? s : n + 1 - s] = '';
     return p;
   }
   clone(): Position { const p = new Position(this.variant, this.board, this.turn); p.km = Object.assign({}, this.km); p.altai = { w: { ...this.altai.w }, b: { ...this.altai.b } }; p.taken = { ...this.taken }; return p; }
+
+  /** Whether the side to move plays by the Frisian rules. */
+  get frisianTurn(): boolean { return !!this.variant.frisian || this.variant.frisianSide === this.turn; }
 
   private color(c: Cell): Color | '' { return c === '' ? '' : colorOf(c); }
 
@@ -122,7 +134,7 @@ export class Position {
           if (t && !this.board[t]) out.push({ from: s, to: t, path: [t], captured: [] });
         }
       } else {
-        if (this.variant.frisian) {
+        if (this.frisianTurn) {
           const n = this.turn === 'w' ? this.km.w : this.km.b, kp = this.turn === 'w' ? this.km.wp : this.km.bp;
           if (n >= 3 && (!kp || kp === s)) continue; // a king may make at most three consecutive moves
         }
@@ -154,7 +166,7 @@ export class Position {
       for (let i = n; i < found.length; i++) found[i].king = king; // what it was before the move
     }
     if (this.variant.russian) return found; // no need to take as many as possible
-    if (this.variant.frisian) {
+    if (this.frisianTurn) {
       // value rule: a man is worth 100, a king 199; at equal value a king must do the capturing
       const val = (m: Move) => m.captured.reduce((t, c) => t + (b[c] === 'W' || b[c] === 'B' ? 199 : 100), 0);
       let best = 0;
@@ -177,7 +189,7 @@ export class Position {
     if (--ways.left < 0) return;
     const g = this.geo, b = this.board, me = this.turn;
     let any = false;
-    const nd = this.variant.frisian ? 8 : 4;
+    const nd = this.frisianTurn ? 8 : 4;
     for (let d = 0; d < nd; d++) {
       let s1 = g.nb[at][d];
       if (king) while (s1 && !b[s1]) s1 = g.nb[s1][d];
@@ -227,7 +239,10 @@ export class Position {
     for (const c of m.captured) p.board[c] = '';
     p.board[m.to] = this.crowns(m) ? piece.toUpperCase() as Cell : piece;
     p.turn = this.turn === 'w' ? 'b' : 'w';
-    if (this.variant.frisian) p.updateKingMoves(this, m, piece);
+    if (hasKingRule(this.variant)) p.updateKingMoves(this, m, piece);
+    // the international side of a mixed game has no king move limit
+    if (this.variant.frisianSide === 'w') { p.km.b = 0; p.km.bp = 0; }
+    if (this.variant.frisianSide === 'b') { p.km.w = 0; p.km.wp = 0; }
     if (this.variant.shared) p.taken = afterMove(this.taken, this.turn, m, pieces(this));
     if (this.variant.full === 'altai') {
       const mine = p.altai[this.turn], sideways = piece === this.turn && !m.captured.length && this.geo.row[m.from] === this.geo.row[m.to] && Math.abs(m.from - m.to) === 1;
@@ -350,6 +365,8 @@ export class Position {
   }
 }
 
+/** Whether a king of at least one side may make only three moves in a row. */
+export const hasKingRule = (v: Variant) => !!(v.frisian || v.frisianSide);
 const FULL_MOVES = { dameo: dameoMoves, altai: altaiMoves, turkish: turkishMoves };
 /** Boards of 64 squares whose names are always a1 to h8. */
 export const named = (v: Variant) => v.full === 'dameo' || v.full === 'turkish';

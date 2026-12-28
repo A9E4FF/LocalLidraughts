@@ -1,5 +1,5 @@
 import { getLook } from './look';
-import { Position, Move } from '../core/rules';
+import { Position, Move, hasKingRule } from '../core/rules';
 import piotr from '../ui/draughts/src/piotr';
 import { Node as GNode } from '../core/tree';
 
@@ -9,7 +9,7 @@ export const k2 = (n: number) => (n < 10 ? '0' + n : '' + n);
 // lidraughts FEN: our FEN without the king-move part, then :H0:F1 and, for Frisian, :+<black count><square>+<white count><square>
 export const fenOf = (p: Position) => {
   const base = p.fen().replace(/:K[\d,]+/, '');
-  if (!p.variant.frisian) return base + ':H0:F1';
+  if (!hasKingRule(p.variant)) return base + ':H0:F1';
   const k = p.km, pad = (n: number) => (n ? (n < 10 ? '0' + n : '' + n) : '');
   return base + ':H0:F1:+' + k.b + pad(k.bp) + '+' + k.w + pad(k.wp);
 };
@@ -31,6 +31,8 @@ export const META: Record<string, { name: string; short: string; gameType: strin
   dameo: { name: 'Dameo', short: 'DAM', gameType: '', board: '64', dims: [8, 8, 'dameo'] },
   turkish: { name: 'Turkish', short: 'TUR', gameType: '30', board: '64', dims: [8, 8, 'turkish'] },
   artamonov: { name: 'Artamonov', short: 'ART', gameType: '', board: '64', dims: [8, 8] },
+  versusw: { name: 'Frisian vs International', short: 'FvI', gameType: '', board: '100', dims: [10, 10] },
+  versusb: { name: 'International vs Frisian', short: 'IvF', gameType: '', board: '100', dims: [10, 10] },
   altai: { name: 'Altai', short: 'ALT', gameType: '', board: 'altai', dims: [7, 14, 'altai'] },
 };
 /** 1 = squares are shown as a1 to h8: always in Dameo and Turkish draughts, on 32 squares when it is chosen under Appearance. */

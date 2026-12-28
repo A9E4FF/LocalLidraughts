@@ -29,7 +29,7 @@ export function makeConfig(ctrl: RoundController): Config {
     addPieceZIndex: ctrl.data.pref.is3d,
     highlight: {
       lastMove: data.pref.highlight,
-      kingMoves: !noAssistance && data.pref.showKingMoves && isFrisian(data.game.variant.key)
+      kingMoves: !noAssistance && data.pref.showKingMoves && (isFrisian(data.game.variant.key) || data.game.variant.key.startsWith('versus'))
     },
     events: {
       move: hooks.onMove,

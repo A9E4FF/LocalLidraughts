@@ -17,7 +17,7 @@ export const SECONDS = [...range(0, 20, 1), ...range(25, 45, 5), ...range(60, 18
 const FRACTION: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' };
 const THINK: [Think, string][] = [['none', 'None: moves as soon as it is ready'], ['short', 'Short: a second or two'], ['normal', 'Normal: about 4 seconds'], ['long', 'Long: about 10 seconds']];
 /** Variants with an engine. */
-export const VARIANT_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['frisian8', 'Frisian 8x8'], ['frisian12', 'Frisian 12x12'], ['frisian14', 'Frisian 14x14'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts'], ['turkish', 'Turkish draughts'], ['artamonov', 'Artamonov\u2019s checkers']];
+export const VARIANT_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['frisian8', 'Frisian 8x8'], ['frisian12', 'Frisian 12x12'], ['frisian14', 'Frisian 14x14'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts'], ['turkish', 'Turkish draughts'], ['artamonov', 'Artamonov\u2019s checkers'], ['versusw', 'Frisian (White) vs International'], ['versusb', 'International vs Frisian (Black)']];
 
 function lastChoice(): Choice {
   let c: any = {}; try { c = JSON.parse(localStorage.getItem('ld.playSetup') || '{}') || {}; } catch { /* unreadable: the usual choices */ }

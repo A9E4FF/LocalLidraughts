@@ -118,7 +118,7 @@ function setupBoard() {
   box.className = 'is2d is' + meta.board + (setting('numbers') ? ' numbers' : '');
   ground = Draughtsground(wrap, {
     fen: fenOf(pos), boardSize: meta.dims as any, orientation: side(), coordinates: setting('numbers') ? 1 : 2, coordSystem: coordSystem(v.key, 'num'),
-    viewOnly: true, highlight: { lastMove: true, kingMoves: !!v.frisian }, animation: { enabled: true, duration: 250 }, movable: { free: false, variant: v.key }, drawable: { enabled: false, visible: true },
+    viewOnly: true, highlight: { lastMove: true, kingMoves: !!(v.frisian || v.frisianSide) }, animation: { enabled: true, duration: 250 }, movable: { free: false, variant: v.key }, drawable: { enabled: false, visible: true },
   });
   players();
 }

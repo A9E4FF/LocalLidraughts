@@ -13,7 +13,8 @@ function perft(p: Position, d: number): number {
 }
 let bad = 0, all = 0, nodes = 0, slowest = 0;
 for (const line of require('fs').readFileSync(0, 'utf8').trim().split('\n')) {
-  const [t, wolf, d, n] = line.split('|'), p = new Position(v);
+  // the mixed game: a fifth field names the Frisian side
+  const [t, wolf, d, n, side] = line.split('|'), p = new Position(side ? VARIANTS[('versus' + side) as VariantKey] : v);
   p.turn = t[0] === 'W' ? 'w' : 'b';
   for (let i = 1; i < t.length; i++) p.board[i] = (t[i] === 'e' ? '' : t[i]) as Cell;
   for (const w of wolf.split(' ').filter(Boolean)) { const [sq, c] = w.slice(1).split('=').map(Number); if (w[0] === 'W') { p.km.w = c; p.km.wp = sq; } else { p.km.b = c; p.km.bp = sq; } }

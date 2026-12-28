@@ -10,6 +10,8 @@ license = "MIT"
 b8 = []
 b12 = []
 b14 = []
+# 10x10 with one side under the Frisian rules and the other under the international ones.
+mixed = []
 
 [profile.release]
 opt-level = 3

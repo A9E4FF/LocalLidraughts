@@ -1,5 +1,5 @@
 import { start } from '../ui/analyse/src/main';
-import { Position, VARIANTS, Move, named } from '../core/rules';
+import { Position, VARIANTS, Move, named, hasKingRule } from '../core/rules';
 import piotr from '../ui/draughts/src/piotr';
 import { hubPos, hubMove, moveFromHub } from '../core/analysis';
 import { parsePdn, writePdn, splitGames } from '../core/pdn';
@@ -104,7 +104,7 @@ window.ldRootMoves = (fen: string) => {
     if (seen.has(key)) continue; seen.add(key);
     const c = p.play(m);
     let pos = 'pos pos=' + hubPos(c);
-    if (p.variant.frisian) {
+    if (hasKingRule(p.variant)) {
       const w: string[] = [];
       if (c.km.w && c.km.wp) w.push('W' + c.km.wp + '=' + c.km.w);
       if (c.km.b && c.km.bp) w.push('B' + c.km.bp + '=' + c.km.b);

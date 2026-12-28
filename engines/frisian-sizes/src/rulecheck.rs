@@ -5,7 +5,7 @@ use crate::board::{BIT, Board, COUNT, HALF, PROMOTION, Set};
 use crate::random::Random;
 
 fn placed(r: &mut Random) -> Board {
-    let mut b = Board { stm: r.below(2) as u8, ..Board::default() };
+    let mut b = Board { stm: r.below(2) as u8, frisian: if crate::board::MIXED { r.below(2) as u8 } else { 0 }, ..Board::default() };
     let kings = r.below(8);
     for s in 0..2 {
         for _ in 0..1 + r.below(HALF * HALF / 2) {
@@ -44,7 +44,8 @@ pub fn run(n: usize, seed: u64, depth: u32) {
         if b.side[0] == 0 || b.side[1] == 0 {
             continue; // Scan does not read such boards
         }
-        println!("{}|{}|{depth}|{}", b.to_hub(), b.wolf_hub(), b.perft(depth));
+        let side = if crate::board::MIXED { ["|w", "|b"][b.frisian as usize] } else { "" };
+        println!("{}|{}|{depth}|{}{side}", b.to_hub(), b.wolf_hub(), b.perft(depth));
         done += 1;
     }
 }

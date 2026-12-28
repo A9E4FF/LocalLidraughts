@@ -30,6 +30,15 @@ that were looked into all came from the limits on the ways of a king and were go
     12x12  11  121  1222   9246   64093   372511
     14x14  13  169  2042  19066  163057  1145877
 
+## Frisian against International
+
+Built with the feature `mixed` (program `versus`): 10x10, one side under the Frisian rules and the other under the
+international ones. The `variant` parameter says which: `versusw` (White is Frisian) or `versusb`. The Frisian side starts
+without the men of `REMOVED` in `src/board.rs`; the network has its own inputs for a view that is Frisian and one that is
+not. A draw after 50 half-moves of kings without a capture. `tools/rules.ts` compares it with core/rules.ts as well
+(a fifth field in `positions` names the Frisian side). Start files for `match` and `learn` begin with `w:` or `b:`, the
+Frisian side.
+
 ## Build
 
 `build.sh` makes the programs for this computer in bin/, `build-windows.sh` those for Windows in windows/ (from Linux with
@@ -48,6 +57,8 @@ is the newest that did. A file called `stop` in the folder ends it. Started agai
 - `match A B STARTS pairs=N`: see `src/arena.rs`
 - `tools/man.py`: what a man is worth with a network. Put it into `MAN` in `src/board.rs` for a new network, and MAN / 100
   into `winK` in core/judge.ts of the app.
+
+The network of Frisian against International (nets/versus.bin) comes from 45 minutes of `learn` on 4 cores (9 rounds, 28 December 2026).
 
 ## State of 25 December 2026
 

@@ -3,7 +3,7 @@
 //! The search runs on a thread of its own, so that `stop` and `quit` are heard
 //! while it thinks. Scores are in men, wins near 100.
 
-use crate::board::{Board, MAN, NAME, VARIANT};
+use crate::board::{Board, FRISIAN_SIDE, MAN, MIXED, NAME, VARIANT};
 use crate::nnue::Network;
 use crate::search::{Engine, Info, Limits, Options, Params, WIN, is_decisive};
 use std::io::{BufRead, Write};
@@ -95,7 +95,8 @@ pub fn run(network: Option<Arc<Network>>) {
             "" => {}
             "hub" => {
                 say(&format!("id name=\"{NAME} NN\" version=0.1 author=\"after shashki by grok-rs\""));
-                say(&format!("param name=variant value={VARIANT} type=enum values=\"{VARIANT}\""));
+                let values = if MIXED { "versusw versusb" } else { VARIANT };
+                say(&format!("param name=variant value={VARIANT} type=enum values=\"{values}\""));
                 say(&format!("param name=threads value={} type=int min=1 max=64", s.threads));
                 say(&format!("param name=hash value={} type=int min=1 max=16384", s.hash));
                 say("param name=multi-pv value=1 type=int min=1 max=10");
@@ -115,6 +116,7 @@ pub fn run(network: Option<Arc<Network>>) {
                         Ok(n) => s.network = Some(Arc::new(n)),
                         Err(e) => say(&format!("error message=\"{e}\"")),
                     },
+                    ("variant", _) if MIXED && (value == "versusw" || value == "versusb") => FRISIAN_SIDE.store((value == "versusb") as u8, Relaxed),
                     ("variant", _) if value != VARIANT => say(&format!("error message=\"only {NAME}\"")),
                     _ => {}
                 }

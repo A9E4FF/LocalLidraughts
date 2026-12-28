@@ -1,7 +1,7 @@
 // Stand-in for the lidraughts server of a running game: the game screen (ui/round) talks to it as if it were the web socket.
 // The rules, clocks and thinking times are in core/play.ts; the engine answers through the Electron main process.
 import { PlayGame, Kept, Setup, searchLimit, thinkingTime } from '../core/play';
-import { Position, Move, Color, VARIANTS, VariantKey, colorOf } from '../core/rules';
+import { Position, Move, Color, VARIANTS, VariantKey, colorOf, hasKingRule } from '../core/rules';
 import { artamonovFen } from '../core/artamonov';
 import { Game } from '../core/tree';
 import { hubPos, hubMove, moveFromHub } from '../core/analysis';
@@ -152,7 +152,7 @@ export class RoundServer {
     this.turnStart = performance.now();
     const o = this.options(), n = m.path.length, single = n > 1 ? { san: before.squareName(m.path[n - 2]) + 'x' + before.squareName(m.to), uci: k2(m.path[n - 2]) + k2(m.to) } : { san: before.san(m), uci: uciOf(m) };
     this.hooks.receive('move', { ply: this.ply, fen: fenOf(g.pos), ...single, dests: o.dests, captLen: o.captLen, clock: this.clock(), status: this.status(), winner: this.winner(), threefold: g.threefold });
-    if (g.pos.variant.frisian) { const k = g.pos.km; this.hooks.receive('kingMoves', { white: k.w, black: k.b, whiteKing: k.wp ? k2(k.wp) : undefined, blackKing: k.bp ? k2(k.bp) : undefined }); }
+    if (hasKingRule(g.pos.variant)) { const k = g.pos.km; this.hooks.receive('kingMoves', { white: k.w, black: k.b, whiteKing: k.wp ? k2(k.wp) : undefined, blackKing: k.bp ? k2(k.bp) : undefined }); }
     if (g.playing) this.save(); else this.over();
   }
   private cancel() { this.turn++; this.taken = []; window.api.playStop(); }

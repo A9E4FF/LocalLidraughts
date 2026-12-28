@@ -62,6 +62,7 @@ export function drawingAfter(before: Position, m: Move, after: Position, d: Draw
     if (all > 3 || w.kings + b.kings !== all) return next(Infinity, true);
     return next(all === 3 ? 14 : 4, capture || promotes);
   }
+  if (after.variant.frisianSide) return next(50, capture || !byKing); // Frisian against International: 25 king moves each, our choice
   if (after.variant.key === 'standard') {
     const strong = lone(w, b) ? b : lone(b, w) ? w : null, limit = !strong || all > 4 ? 50 : strong.pieces <= 2 ? 10 : 32;
     if (limit === 50) return next(50, capture || !byKing);
