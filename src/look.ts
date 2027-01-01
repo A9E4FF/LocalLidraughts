@@ -152,4 +152,5 @@ export function applyLook(l: Look) {
   let st = document.getElementById('ld-look') as HTMLStyleElement;
   if (!st) { st = document.createElement('style'); st.id = 'ld-look'; document.head.appendChild(st); }
   st.textContent = lookCss(l);
+  window.dispatchEvent(new Event('ld-look'));
 }

@@ -4,6 +4,7 @@ import { Draughtsground } from '../ui/draughtsground/src/draughtsground';
 import { LiveGame, LiveSettings, Pairing, KeptLive, Opening, Seat, MOST_BOARDS, nextGame, randomOpening, playMove, result, resultText, score, keep, restore, nameOf, seatOf, Match, count, eloText, gamesStudy } from '../core/live';
 import { PlayGame, searchLimit } from '../core/play';
 import { Position, VARIANTS, VariantKey, Move, Color } from '../core/rules';
+import { BASE_VARIANT } from '../core/edition';
 import { Game } from '../core/tree';
 import { writePdn } from '../core/pdn';
 import { studyToJson } from '../core/study';
@@ -414,7 +415,7 @@ class Screen implements LiveScreen {
 
 // ---- the window for new games ----
 interface Choice { variant: VariantKey; a: string; b: string; count: number; how: 'move' | 'clock'; movetime: number; minutes: number; increment: number; depth: number; opening: Opening; fen: string }
-const DEFAULT: Choice = { variant: 'standard', a: '', b: '', count: 4, how: 'move', movetime: 1, minutes: 1, increment: 1, depth: 0, opening: 'random', fen: '' };
+const DEFAULT: Choice = { variant: BASE_VARIANT, a: '', b: '', count: 4, how: 'move', movetime: 1, minutes: 1, increment: 1, depth: 0, opening: 'random', fen: '' };
 
 function openSetup(h: LiveHooks, room: number, start: (s: LiveSettings, count: number) => void) {
   if (document.getElementById('lvbox') || room < 1) return;
@@ -422,7 +423,7 @@ function openSetup(h: LiveHooks, room: number, start: (s: LiveSettings, count: n
   try { c = { ...DEFAULT, ...JSON.parse(localStorage.getItem('ld.liveSetup') || '{}') }; } catch { /* the usual choices */ }
   const now = h.current();
   if (!localStorage.getItem('ld.liveSetup') && VARIANT_NAMES.some(v => v[0] === now.variant)) c.variant = now.variant as VariantKey;
-  if (!VARIANT_NAMES.some(v => v[0] === c.variant)) c.variant = 'standard';
+  if (!VARIANT_NAMES.some(v => v[0] === c.variant)) c.variant = BASE_VARIANT;
   if (!MOVETIMES.includes(c.movetime)) c.movetime = 1;
   if (!MINUTES.includes(c.minutes)) c.minutes = 1;
   if (!SECONDS.includes(c.increment)) c.increment = 1;

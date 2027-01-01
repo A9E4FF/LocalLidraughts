@@ -5,11 +5,12 @@ import { Position, VARIANTS, VariantKey, colorOf } from '../core/rules';
 import { RoundServer, keepGame, fullFen, Kept } from './roundsrv';
 import { Balance, BALANCES, drawPosition, hasBook, loadBook, suits } from './book';
 import { getLook, pieceImage } from './look';
+import { BASE_VARIANT, offered } from '../core/edition';
 import { strip } from './treejson';
 
 declare const window: any;
 type Choice = Omit<Setup, 'engineName' | 'color' | 'clock'> & { engines: Record<string, string>; timed: boolean; minutes: number; increment: number; fromFen: boolean; book: boolean; balance: Balance };
-const DEFAULT: Choice = { variant: 'standard', fen: '', fromFen: false, book: false, balance: 'any', engine: '', engines: {}, depth: 10, timed: true, minutes: 5, increment: 3, think: 'normal' };
+const DEFAULT: Choice = { variant: BASE_VARIANT, fen: '', fromFen: false, book: false, balance: 'any', engine: '', engines: {}, depth: 10, timed: true, minutes: 5, increment: 3, think: 'normal' };
 // the steps of lidraughts' sliders
 const range = (a: number, b: number, step: number) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
 export const MINUTES = [0, 0.25, 0.5, 0.75, 1, 1.5, ...range(2, 20, 1), ...range(25, 45, 5), ...range(60, 180, 15)];
@@ -17,12 +18,13 @@ export const SECONDS = [...range(0, 20, 1), ...range(25, 45, 5), ...range(60, 18
 const FRACTION: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' };
 const THINK: [Think, string][] = [['none', 'None: moves as soon as it is ready'], ['short', 'Short: a second or two'], ['normal', 'Normal: about 4 seconds'], ['long', 'Long: about 10 seconds']];
 /** Variants with an engine. */
-export const VARIANT_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['frisian8', 'Frisian 8x8'], ['frisian12', 'Frisian 12x12'], ['frisian14', 'Frisian 14x14'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts'], ['turkish', 'Turkish draughts'], ['artamonov', 'Artamonov\u2019s checkers']];
+const ALL_NAMES: [VariantKey, string][] = [['standard', 'International'], ['brazilian', 'Brazilian'], ['frisian', 'Frisian'], ['frisian8', 'Frisian 8x8'], ['frisian12', 'Frisian 12x12'], ['frisian14', 'Frisian 14x14'], ['russian', 'Russian'], ['dameo', 'Dameo'], ['altai', 'Altai draughts'], ['turkish', 'Turkish draughts'], ['artamonov', 'Artamonov\u2019s checkers']];
+export const VARIANT_NAMES = ALL_NAMES.filter(v => offered(v[0]));
 
 function lastChoice(): Choice {
   let c: any = {}; try { c = JSON.parse(localStorage.getItem('ld.playSetup') || '{}') || {}; } catch { /* unreadable: the usual choices */ }
   const out: Choice = { ...DEFAULT, ...c };
-  if (!VARIANT_NAMES.some(v => v[0] === out.variant)) out.variant = 'standard';
+  if (!VARIANT_NAMES.some(v => v[0] === out.variant)) out.variant = BASE_VARIANT;
   if (!THINK.some(t => t[0] === out.think)) out.think = 'normal';
   if (!BALANCES.some(b => b[0] === out.balance)) out.balance = 'any';
   if (!MINUTES.includes(out.minutes)) out.minutes = 5;
@@ -48,7 +50,7 @@ export function fenProblem(variant: VariantKey, fen: string): string {
 export interface SetupHooks {
   engines(variant: string): { id: string; name: string }[];
   manageEngines(): void;
-  current(): { variant: string; fen: string }; // the position on the board now
+  current(): { variant: string; fen: string; fromFen?: boolean }; // the position on the board now; fromFen: play from it
   start(): void;                               // the new game has been stored: show it
   mayReplace(): Promise<boolean>;              // a running game would be lost
 }
@@ -57,7 +59,7 @@ export function openSetup(h: SetupHooks) {
   if (document.getElementById('playbox')) return;
   const c = lastChoice(), now = h.current(), look = getLook();
   if (VARIANT_NAMES.some(v => v[0] === now.variant)) c.variant = now.variant as VariantKey;
-  c.fromFen = false; c.fen = '';
+  c.fromFen = !!now.fromFen; c.fen = ''; if (c.fromFen) c.book = false;
   const bg = document.createElement('div'); bg.id = 'playbox';
   const option = (v: string, t: string) => `<option value="${v}">${t}</option>`;
   bg.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="play-title"><button class="pclose" title="Close" aria-label="Close">×</button>
@@ -129,6 +131,7 @@ export function openSetup(h: SetupHooks) {
   (bg.querySelector('.pclose') as HTMLElement).onclick = close;
   bg.onmousedown = e => { if (e.target === bg) close(); };
   document.addEventListener('keydown', key, true);
+  if (c.fromFen) q('fen').value = now.fen;
   fillEngines(); show(); document.body.append(bg); q('engine').focus();
 }
 

@@ -127,6 +127,15 @@ body .isaltai fieldnumber { width: 14.285714%; }
 /* Artamonov's checkers: the line below the board with the pieces taken by each side */
 main.analyse.variant-artamonov .analyse__board { margin-bottom: 26px; }
 #ld-taken { position: absolute; left: 0; right: 0; top: 100%; line-height: 26px; text-align: center; font-weight: 700; color: var(--ld-text); }
+/* Frisian draughts: the chances below the board, src/chances.ts */
+main.analyse .analyse__board:has(#ld-chances) { margin-bottom: 36px; }
+#ld-chances { position: absolute; left: 0; right: 0; top: calc(100% + 5px); text-align: center; color: var(--ld-text); }
+#ld-chances .words { line-height: 22px; font-weight: 700; white-space: pre; }
+#ld-chances .bar { display: flex; height: 7px; border: 1px solid #888; border-radius: 3px; overflow: hidden; }
+#ld-chances .bar .white { background: #fff; }
+#ld-chances .bar .draw { background: #999; }
+#ld-chances .bar .black { background: #222; }
+#ld-chances .bar .equal { background: #3692e7; }
 /* Turkish draughts: a taken piece leaves the board at once, so nothing of it is shown while the capture goes on */
 .variant-turkish cg-board piece.ghost { opacity: 0 !important; }
 
@@ -174,3 +183,6 @@ body.live-mode { min-height: 0; margin-bottom: 0; overflow: hidden; } body.live-
 #lvbox select, #lvbox input[type=text] { width: 100%; } #lvbox .prow { display: flex; gap: 10px; } #lvbox .prow button { flex: none; cursor: pointer; }
 #lvbox .hint { color: var(--ld-dim); font-size: .85em; margin: 14px 0 0; text-align: center; } #lvbox .perr { color: var(--ld-bad); margin: 6px 0 0; text-align: center; min-height: 1.4em; }
 #lvbox .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; } #lvbox .row button { padding: 7px 20px; cursor: pointer; } #lvbox button.primary { background: #4f7f1b; color: #fff; } #lvbox button:disabled { opacity: .45; }
+
+/* endgame database: the result of the position above the moves */
+.explorer-box .title.ld-verdict { text-align: center; font-weight: bold; padding: 6px; }

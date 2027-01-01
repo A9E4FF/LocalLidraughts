@@ -1,6 +1,7 @@
 import { Game, Node, Path } from './tree';
 import { Position, VARIANTS, VariantKey } from './rules';
 import { parsePdn, splitGames, writePdn } from './pdn';
+import { BASE_VARIANT, OTHER_GAME, offered } from './edition';
 
 export interface Chapter {
   id: string;
@@ -128,9 +129,10 @@ export function studyFromJson(text: string): Study {
   s.description = j.description || '';
   for (const c of j.chapters || []) {
     const game = deserializeGame(c.game);
+    if (!offered(game.variant.key)) throw new Error(OTHER_GAME);
     s.chapters.push({ id: c.id || newId(), name: c.name || 'Chapter', game, orientation: c.orientation === 'black' ? 'black' : 'white', description: c.description || '', path: Array.isArray(c.path) ? c.path : [] });
   }
-  if (!s.chapters.length) s.addBlank('standard');
+  if (!s.chapters.length) s.addBlank(BASE_VARIANT);
   s.current = Math.min(Math.max(0, j.current | 0), s.chapters.length - 1);
   return s;
 }

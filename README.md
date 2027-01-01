@@ -50,6 +50,10 @@ The source and networks of the "NN" engines are in [engines](engines). The other
 
 `LidraughtsStudies-1.0.apk` on the releases page is a viewer for the study files (.lstudy) on a phone with Android 7 or newer. Its source is in [android](android).
 
+## Lidraughts Frisian
+
+A second program from the same source, for Frisian draughts only (8x8, 10x10, 12x12 and 14x14), with a start page, a board editor, an endgame database and a Solve button for positions of at most four pieces a side. Build it with `node build.mjs --frisian`; see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
 ## Build from source
 
 You need [Node.js](https://nodejs.org).

@@ -1,5 +1,6 @@
 import { Game, Node } from './tree';
 import { VARIANTS, Variant, Position, VariantKey, named } from './rules';
+import { BASE_VARIANT, FRISIAN_ONLY, OTHER_GAME, offered } from './edition';
 
 const RESULTS = ['1-0', '0-1', '1/2-1/2', '2-0', '0-2', '1-1', '*'];
 export const NAG_SYMBOLS: Record<number, string> = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!' };
@@ -23,6 +24,14 @@ function frisianOn(name: string, type: string[], fen: string | undefined, moves:
 }
 
 function detectVariant(h: Record<string, string>, fen: string | undefined, moves: string): Variant {
+  if (!FRISIAN_ONLY) return anyVariant(h, fen, moves);
+  // nothing in the file names a kind of draughts: it is Frisian here
+  if (!h['Variant'] && !h['GameType'] && !/\b[a-h][1-8][-x:][a-h][1-8]\b/.test(moves)) return frisianOn('', [], fen, moves);
+  const found = anyVariant(h, fen, moves);
+  if (!offered(found.key)) throw new Error(OTHER_GAME);
+  return found;
+}
+function anyVariant(h: Record<string, string>, fen: string | undefined, moves: string): Variant {
   const v = (h['Variant'] || '').toLowerCase(), type = (h['GameType'] || '').split(',');
   if (v.indexOf('brazil') >= 0) return VARIANTS.brazilian;
   if (v.indexOf('russian') >= 0) return VARIANTS.russian;

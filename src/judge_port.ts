@@ -17,6 +17,7 @@ import { findMove, lengthOf } from '../core/report';
 import { agree, enough, isEndgame, searchPlan } from '../core/endgame';
 import { Position, VARIANTS } from '../core/rules';
 import { strip } from './treejson';
+import { chances, updateChances } from './chances';
 
 declare const window: any;
 declare const document: any;
@@ -290,9 +291,10 @@ export function install(analyse: any): void {
   ctrl = analyse.ctrl;
   if (!ctrl) return;
   const orig = ctrl.redraw;
-  ctrl.redraw = () => { applyGlyphs(); orig(); updateBadge(); updateTaken(); };
+  ctrl.redraw = () => { applyGlyphs(); orig(); updateBadge(); updateTaken(); updateChances(ctrl); };
+  window.ldChances = chances;
   window.ldSearchDepth = () => wanted;
   window.ldJudge = { symbols: () => symbols, toggleSymbols, analyseGame, running: () => running, progress: () => progress, depth: reportDepth, setDepth: setReportDepth };
   window.addEventListener('resize', updateBadge);
-  applyGlyphs(); updateBadge(); updateTaken();
+  applyGlyphs(); updateBadge(); updateTaken(); updateChances(ctrl);
 }

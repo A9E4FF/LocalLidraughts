@@ -18,7 +18,10 @@ export function tablebaseGuaranteed(variant: VariantKey, fen: Fen) {
   }
 }
 
+// the endgame databases of the program answer for these boards, whatever the number of pieces (they say when it is too many)
+const ldDatabase = (variant: any) => variant === 'frisian' || variant === 'frisian8';
 function tablebaseRelevant(variant: VariantKey, fen: Fen) {
+  if (ldDatabase(variant)) return true;
   switch (variant) {
     case 'standard':
     case 'fromPosition':
@@ -52,7 +55,7 @@ export default function(root: AnalyseCtrl, opts, allow: boolean): ExplorerCtrl {
 
   const fetch = window.lidraughts.debounce(function() {
     const fen = root.node.fen;
-    const request: JQueryPromise<ExplorerData> = (withGames && tablebaseRelevant(effectiveVariant, fen)) ?
+    const request: JQueryPromise<ExplorerData> = ((withGames || ldDatabase(effectiveVariant)) && tablebaseRelevant(effectiveVariant, fen)) ?
       xhr.tablebase(opts.tablebaseEndpoint, effectiveVariant, fen) :
       xhr.opening(opts.endpoint, effectiveVariant, fen, config.data, withGames);
 
@@ -81,7 +84,7 @@ export default function(root: AnalyseCtrl, opts, allow: boolean): ExplorerCtrl {
     if (node.ply > 50 && !tablebaseRelevant(effectiveVariant, node.fen)) {
       cache[node.fen] = empty;
     }
-    const cached = cache[root.node.fen];
+    const cached = ldDatabase(effectiveVariant) && !/[WB:,]\d/.test(root.node.fen.replace(/:H.*$/, '')) ? undefined : cache[root.node.fen];
     if (cached) {
       movesAway(cached.moves.length ? 0 : movesAway() + 1);
       loading(false);

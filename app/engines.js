@@ -34,6 +34,10 @@ const BUNDLED = [
   { id: 'turkish-nn', name: 'Turkish NN', exe: inEngines('turkish', 'turkish'), variants: { turkish: 'turkish' }, params: {}, enabled: true },
   { id: 'artamonov-nn', name: 'Artamonov NN', exe: inEngines('artamonov', 'artamonov'), variants: { artamonov: 'artamonov' }, params: {}, enabled: true },
 ];
+// Lidraughts Frisian (the file edition.json, see build.mjs) has the engines of the Frisian boards only.
+const FRISIAN_ONLY = fs.existsSync(path.join(__dirname, 'edition.json'));
+const frisianPart = e => Object.assign({}, e, { variants: Object.fromEntries(Object.entries(e.variants).filter(([v]) => v.startsWith('frisian'))) });
+const OFFERED = FRISIAN_ONLY ? BUNDLED.map(frisianPart).filter(e => Object.keys(e.variants).length) : BUNDLED;
 // Where an engine of the list above is: beside the program, or in a folder "engines" next to the program's folder. Undefined if it is not there.
 const found = e => [e.exe, path.resolve(HOME, '..', e.exe)].find(x => fs.existsSync(fullPath(x)));
 
@@ -54,7 +58,7 @@ function loadConfig() {
   const seenPath = configPath.replace(/\.json$/, '-added.json');
   let seen = [];
   try { seen = JSON.parse(fs.readFileSync(seenPath, 'utf8')); } catch (e) { /* none yet */ }
-  const fresh = BUNDLED.filter(b => !seen.includes(b.id)).map(b => Object.assign({}, b, { exe: found(b) })).filter(b => b.exe);
+  const fresh = OFFERED.filter(b => !seen.includes(b.id)).map(b => Object.assign({}, b, { exe: found(b) })).filter(b => b.exe);
   if (fresh.length) {
     const added = fresh.filter(b => !list.some(e => e.id === b.id || String(fullPath(e.exe)).toLowerCase() === fullPath(b.exe).toLowerCase()));
     list = list.concat(added);

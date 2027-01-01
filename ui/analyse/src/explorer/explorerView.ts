@@ -177,7 +177,7 @@ function showTablebase(ctrl: AnalyseCtrl, title: string, moves: TablebaseMoveSta
 }
 
 function showDtm(ctrl: AnalyseCtrl, fen: Fen, move: TablebaseMoveStats) {
-  if (move.dtm) return h('result.' + winnerOf(fen, move), {
+  if (move.dtm && !(move as any).ld) return h('result.' + winnerOf(fen, move), {
     attrs: {
       title: ctrl.trans.plural('winInXHalfMoves', Math.abs(move.dtm)) + ' (Depth To Win)'
     }
@@ -186,6 +186,7 @@ function showDtm(ctrl: AnalyseCtrl, fen: Fen, move: TablebaseMoveStats) {
 
 function showDtz(ctrl: AnalyseCtrl, fen: Fen, move: TablebaseMoveStats): VNode | null {
   const trans = ctrl.trans.noarg;
+  if ((move as any).ld) return showEndgameResult(fen, move);
   if (move.checkmate) return h('result.' + winnerOf(fen, move), '');
   else if (move.stalemate) return h('result.draws', trans('stalemate'));
   else if (move.variant_win) return h('result.' + winnerOf(fen, move), trans('variantLoss'));
@@ -201,6 +202,32 @@ function showDtz(ctrl: AnalyseCtrl, fen: Fen, move: TablebaseMoveStats): VNode |
       title: ctrl.trans.plural('nextCaptureOrPawnMoveInXHalfMoves', Math.abs(move.dtz))
     }
   }, 'DTZ ' + Math.abs(move.dtz));
+}
+
+// ---- the endgame databases of the program ----
+const halfMoves = (n: number) => n + (n === 1 ? ' half move' : ' half moves');
+/** The result of a move: who wins and, from the 8x8 database, after how many half moves (DTW, depth to win). */
+function showEndgameResult(fen: Fen, move: TablebaseMoveStats): VNode | null {
+  if (move.wdl === null) return null;
+  if (move.wdl === 0) return h('result.draws', 'Draw');
+  const winner = winnerOf(fen, move), name = winner === 'white' ? 'White' : 'Black';
+  if (!move.dtm) return h('result.' + winner, { attrs: { title: name + ' wins' } }, move.wdl < 0 ? 'Win' : 'Loss');
+  return h('result.' + winner, { attrs: { title: name + ' wins in ' + halfMoves(move.dtm) } }, 'DTW ' + move.dtm);
+}
+function showVerdict(data: TablebaseData): VNode {
+  const v = (data as any).verdict as { r: number; d: number | null } | null, white = data.fen[0] === 'W';
+  const text = !v ? 'Unknown' : !v.r ? 'Draw' : (v.r > 0 === white ? 'White' : 'Black') + ' wins' + (v.d ? ' in ' + halfMoves(v.d) : '');
+  return h('div.title.ld-verdict', text);
+}
+function showNoEndgame(ctrl: AnalyseCtrl, why: string): VNode {
+  return h('div.data.empty', [
+    h('div.title', 'Endgame database'),
+    h('div.message', [
+      h('strong', why === 'many' ? 'Too many pieces' : 'No database'),
+      h('p.explanation', why === 'many' ? 'The endgame database answers for positions with up to 5 pieces.' : 'The files of this database are not in the folder \u201cendgames\u201d beside the program.'),
+      closeButton(ctrl)
+    ])
+  ]);
 }
 
 function closeButton(ctrl: AnalyseCtrl): VNode {
@@ -244,8 +271,9 @@ function show(ctrl: AnalyseCtrl) {
     if (moveTable || recentTable || topTable) lastShow = h('div.data', [moveTable, topTable, recentTable]);
     else lastShow = showEmpty(ctrl);
   } else if (data && isTablebase(data)) {
-    const moves = data.moves;
-    if (moves.length) lastShow = h('div.data', ([
+    const moves = data.moves, ld = (data as any).ld as string | undefined;
+    if (ld !== undefined && !data.checkmate && (ld === 'many' || ld === 'missing')) lastShow = showNoEndgame(ctrl, ld);
+    else if (moves.length) lastShow = h('div.data', ([
       [trans('winning'), m => m.wdl === -2],
       [trans('unknown'), m => m.wdl === null],
       [trans('winPreventedBy50MoveRule'), m => m.wdl === -1],
@@ -254,7 +282,7 @@ function show(ctrl: AnalyseCtrl) {
       [trans('losing'), m => m.wdl === 2],
     ] as [string, (move: TablebaseMoveStats) => boolean][])
       .map(a => showTablebase(ctrl, a[0] as string, moves.filter(a[1]), data.fen))
-      .reduce(function(a, b) { return a.concat(b); }, []));
+      .reduce(function(a, b) { return a.concat(b); }, ld === undefined ? [] : [showVerdict(data as TablebaseData)]));
     else if (data.checkmate) lastShow = showGameEnd(ctrl, '')
       else if (data.stalemate) lastShow = showGameEnd(ctrl, trans('stalemate'))
         else if (data.variant_win || data.variant_loss) lastShow = showGameEnd(ctrl, trans('variantEnding'));

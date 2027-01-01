@@ -28,10 +28,22 @@ export const plugin = {
 export const options = { bundle: true, plugins: [plugin], target: 'chrome120', logLevel: 'error', loader: { '.wasm': 'binary' }, define: { 'process.env.NODE_ENV': '"production"' } };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
+  // --frisian: Lidraughts Frisian, the same program with the Frisian boards only and a start page (core/edition.ts)
+  const frisian = process.argv.includes('--frisian'), out = path.join(root, 'dist', frisian ? 'frisian' : 'app');
+  fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(path.join(root, 'app'), out, { recursive: true });
   fs.cpSync(path.join(root, 'static'), path.join(out, 'ui2'), { recursive: true });
   await esbuild.build({ ...options, entryPoints: [path.join(root, 'src/desktop.ts')], outfile: path.join(out, 'ui2/js/desktop.js') });
   await esbuild.build({ ...options, entryPoints: [path.join(root, 'src/look_start.ts')], outfile: path.join(out, 'ui2/js/look.js') });
+  if (frisian) {
+    fs.writeFileSync(path.join(out, 'ui2/js/edition.js'), "window.ldEdition = 'frisian';\n");
+    fs.writeFileSync(path.join(out, 'edition.json'), '{ "edition": "frisian" }\n');
+    // the name also names the folder of the settings, so that the two programs do not share their boards and studies
+    const pack = JSON.parse(fs.readFileSync(path.join(out, 'package.json'), 'utf8'));
+    fs.writeFileSync(path.join(out, 'package.json'), JSON.stringify({ ...pack, name: 'lidraughts-frisian', productName: 'Lidraughts Frisian' }, null, 2) + '\n');
+    const html = path.join(out, 'ui2/index.html');
+    fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace('<title>Lidraughts Desktop</title>', '<title>Lidraughts Frisian</title>').replace('<html class="light">', '<html class="light frisian-edition">'));
+  }
+  await esbuild.build({ ...options, entryPoints: [path.join(root, 'core/egdb_main.ts')], outfile: path.join(out, 'egdb.js'), platform: 'node', format: 'cjs', target: 'node20' });
   console.log('built', out);
 }

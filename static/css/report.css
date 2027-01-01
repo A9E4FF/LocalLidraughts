@@ -28,3 +28,11 @@
 .ldtacticsbox .ldline strong { display: inline-block; min-width: 3.4em; } .ldtacticsbox .ldsort { opacity: .7; }
 .ldtacticsbox .ldline > span { display: inline-block; margin-right: .5em; } .ldtacticsbox index { opacity: .6; margin-right: .25em; }
 .ldtacticsbox a { cursor: pointer; font-weight: bold; padding: 1px 3px; border-radius: 3px; } .ldtacticsbox a:hover, .ldtacticsbox a.active { background: hsla(209, 77%, 46%, .25); }
+/* Solve (src/solve.ts) */
+.fbt.ldsolve { font-size: .85em; font-weight: bold; }
+.ldsolvebox { flex: 0 0 auto; } .ldsolvebox .title { display: flex; justify-content: space-between; } .ldsolvebox .title .close { cursor: pointer; font-size: 1.3em; padding: 0 5px; }
+.ldsolvebox .body { padding: 6px 12px 10px; } .ldsolvebox p { margin: 2px 0 4px; line-height: 1.4; } .ldsolvebox .ldverdict { font-size: 1.35em; font-weight: bold; } .ldsolvebox .ldnote { opacity: .7; font-size: .85em; }
+.ldsolvebox .ldlen { font-weight: bold; margin-top: 8px; } .ldsolvebox .ldpv { max-height: 11em; overflow-y: auto; line-height: 1.6; }
+.ldsolvebox .ldpv index { opacity: .6; margin-right: 2px; } .ldsolvebox .ldpv a { cursor: pointer; margin-right: 6px; padding: 0 2px; border-radius: 3px; } .ldsolvebox .ldpv a:hover, .ldsolvebox .ldpv a.active { background: #3692e7; color: #fff; }
+.ldsolvebox .ldtime { display: block; margin-top: 8px; font-size: .85em; opacity: .8; } .ldsolvebox .ldtime select { font: inherit; }
+.ldsolvebox .ldsolvego { padding: 4px 14px; cursor: pointer; font: inherit; border: 0; border-radius: 3px; background: #3692e7; color: #fff; }

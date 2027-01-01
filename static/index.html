@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html class="light"><head><meta charset="utf-8"><title>Lidraughts Desktop</title>
-<script src="js/look.js"></script><!-- writes the links to the light or dark site, analyse, analyse.study and nag-circle style sheets -->
-<link rel="stylesheet" href="piece-css/wide_crown.css"><link rel="stylesheet" href="css/desktop.css"><link rel="stylesheet" href="css/judge.css"><link rel="stylesheet" href="css/report.css">
+<script src="js/edition.js"></script><script src="js/look.js"></script><!-- writes the links to the light or dark site, analyse, analyse.study and nag-circle style sheets -->
+<link rel="stylesheet" href="piece-css/wide_crown.css"><link rel="stylesheet" href="css/desktop.css"><link rel="stylesheet" href="css/judge.css"><link rel="stylesheet" href="css/report.css"><link rel="stylesheet" href="css/home.css">
 </head>
 <body class="light maple coords-out" data-asset-url="" data-asset-version="1">
 <script>ldLookBody();</script>
 <div id="tbar">
   <b>Lidraughts Desktop</b>
+  <button id="nav-home" class="frisian-only" title="Start page">lidraughts <span>frisian</span></button>
+  <button id="nav-board" class="frisian-only">Analysis</button><button id="nav-study" class="frisian-only">Studies</button><button id="nav-editor" class="frisian-only">Editor</button>
   <button id="tb-mode">Studies</button><button id="tb-play">Play</button><button id="tb-live">Live Engine</button>
   <select id="varsel" class="board-only"><option value="standard">International</option><option value="brazilian">Brazilian</option><option value="frisian">Frisian</option><option value="frisian8">Frisian 8x8</option><option value="frisian12">Frisian 12x12</option><option value="frisian14">Frisian 14x14</option><option value="russian">Russian</option><option value="dameo">Dameo</option><option value="altai">Altai draughts</option><option value="turkish">Turkish draughts</option><option value="artamonov">Artamonov’s checkers</option></select>
   <button id="tb-new" class="board-only">New board</button><button id="tb-open" class="board-only">Open PDN…</button><button id="tb-paste" class="board-only">Paste PDN / FEN…</button><button id="tb-save" class="board-only">Save PDN…</button>

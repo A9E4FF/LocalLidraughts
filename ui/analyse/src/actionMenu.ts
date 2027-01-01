@@ -259,6 +259,13 @@ export function view(ctrl: AnalyseCtrl): VNode {
         checked: (window as any).ldJudge.symbols(),
         change: () => (window as any).ldJudge.toggleSymbols()
       }, ctrl) : null,
+      (window as any).ldChances && ctrl.data.game.variant.key === 'frisian' ? ctrlBoolSetting({
+        name: 'Endgame chances',
+        title: 'Below the board: the chance of an equal endgame, and in the endgame the chances to win, draw and lose',
+        id: 'ldchances',
+        checked: (window as any).ldChances.shown(),
+        change: () => { (window as any).ldChances.toggle(); ctrl.redraw(); }
+      }, ctrl) : null,
       (window as any).ldJudge ? h('div.setting', [
         h('button.button.button-empty', {
           attrs: { title: 'Let the engine evaluate every move of the main line so that all moves can be judged' },

@@ -2,18 +2,19 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, net, safeStorage, shell } = r
 const fs = require('fs');
 const path = require('path');
 const engines = require('./engines');
+const TITLE = fs.existsSync(path.join(__dirname, 'edition.json')) ? 'Lidraughts Frisian' : 'Lidraughts Desktop';
 let mainWindow = null;
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280, height: 860, backgroundColor: '#161512', title: 'Lidraughts Desktop',
+    width: 1280, height: 860, backgroundColor: '#161512', title: TITLE,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   Menu.setApplicationMenu(null);
   mainWindow = win;
   // the page restarts for a new board, another engine etc.; its engine processes must not live on
-  win.webContents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { killRaw(); engines.stopPlay(); engines.stopLive(); } });
-  win.webContents.on('render-process-gone', () => { killRaw(); engines.stopPlay(); engines.stopLive(); });
+  win.webContents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) { killRaw(); engines.stopPlay(); engines.stopLive(); require('./solve').stop(); } });
+  win.webContents.on('render-process-gone', () => { killRaw(); engines.stopPlay(); engines.stopLive(); require('./solve').stop(); });
   win.loadFile(path.join(__dirname, process.argv.includes('--old') ? 'index.html' : 'ui2/index.html'));
 }
 
@@ -79,6 +80,17 @@ ipcMain.handle('save-pdn', async (_e, name, text) => {
   return r.filePath;
 });
 
+// endgame databases: in "endgames" beside the program, or next to its folder
+const egdb = require('./egdb');
+ipcMain.handle('endgame:probe', (_e, variant, fen, quiet) => {
+  const path = require('path'), home = path.dirname(process.execPath);
+  return egdb.probe([path.join(home, 'endgames'), path.resolve(home, '..', 'endgames')], variant, String(fen), quiet | 0);
+});
+
+// the solver of the "Solve" button, if one is set up
+const solver = require('./solve');
+solver.register(ipcMain, [path.dirname(process.execPath), path.resolve(path.dirname(process.execPath), '..')]);
+app.on('before-quit', solver.stop);
 engines.register(() => mainWindow);
 const killRaw = require('./rawengine').register(() => mainWindow, engines.findEngine);
 app.on('before-quit', killRaw);
@@ -86,6 +98,11 @@ ipcMain.handle('open-study', async () => {
   const r = await dialog.showOpenDialog({ filters: [{ name: 'Study', extensions: ['lstudy'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
+});
+// a study of the list on the start page, opened again
+ipcMain.handle('read-study', async (_e, file) => {
+  if (typeof file !== 'string' || !/\.lstudy$/i.test(file)) return null;
+  try { return { path: file, text: fs.readFileSync(file, 'utf8') }; } catch { return null; }
 });
 // known path = overwrite without asking (Save); null = ask (Save as)
 ipcMain.handle('save-study', async (_e, name, text, knownPath) => {

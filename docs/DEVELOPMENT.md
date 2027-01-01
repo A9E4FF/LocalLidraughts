@@ -62,6 +62,17 @@ Phone app (Android 7 and newer): `android/` is a viewer for .lstudy files. andro
 
 Our own engines: `engines/` (Rust, one Cargo project a folder).
 
+## Lidraughts Frisian
+
+`npm run build -- --frisian` (or `node build.mjs --frisian`) writes dist/frisian, the program with the Frisian boards only and a start page (core/edition.ts, src/home.ts). Test: test/frisian_edition.cjs.
+
+node test/solve.cjs    the Solve button with a real solver (SOLVER=a solver.json, see the file)
+Endgame databases (Frisian 8x8 and 10x10, up to 5 pieces) in the explorer box of the analysis board: core/egdb.ts, read in the main process (core/egdb_main.ts, built to egdb.js) from the folder "endgames" beside the program or next to its folder. frisian8/*.feg and frisian10/*.feg are ours (engines/endgame makes them: `cargo run --release --features b8 -- 5 frisian8`, without the feature for 10x10: `-- 4 frisian10`). 8x8 with 5 pieces is 1,362,477,004 positions and takes about half an hour on 4 cores with 15 GB (a run that was broken off goes on from the .all files); frisian/2 to 5 are Scan's bitbases (bb_frisian.zip from the Scan page, GPL-3, results only). Tests: test/egdb.ts (EGDB=that folder) and test/egdb.cjs.
+
+Board editor (Lidraughts Frisian only, src/editor.ts, test/frisian_edition.cjs): looks like lidraughts.org/editor (bar of spare pieces, list of actions, FEN below); analyse, play or add the position to the study. It has a small board of its own.
+
+Solve (Lidraughts Frisian only): the button "Solve" on the analysis board takes a 10x10 position with at most 4 pieces a side and says White wins, Black wins, draw or too hard, with an arrow for the first move. It asks the program solve10 "can White win?" and "can Black win?" (core/solve.ts, src/solve.ts, app/solve.js). solve10 and its 5-piece databases are built from Rein Halbersma's egdb-draughts (Boost Software License); the programs and the databases are not part of this repository. Where they are stands in `solver\solver.json` beside the program or next to its folder: `{ "exe": "...\\solve10-bigcheck.exe", "db": "...\\db", "memoryMB": 512, "threads": 11, "seconds": 60, "roomBits": 23, "walkBits": 23 }`. The solver in use is solve10-fixed.exe (solve10 with a lost answer put right and a line "BEST move FEN"); the first one works too. A win or a "cannot win" is shown only after the solver's own check; anything else is "too hard". For a win the shortest winning line follows (engines/solve/shortest.cpp; `"shortest"` and `"line"` in solver.json, by default shortest.exe and solve10-line.exe beside it, `"shortestMB"` 4000). If it is not found in time, a line of the proof is shown and marked "not proven shortest". The time limit is set in the box (1 minute to 1 hour, 5 minutes to start with). The solver is not told how many moves a king has made in a row. Test: test/solve.cjs.
+
 ## Versions
 
 This folder is one Git repository. A version is a commit (`git log`), so there is no need for dated copies of the source. `git show <commit>:<file>` shows an old file; `git tag` names the releases.
